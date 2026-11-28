@@ -93,3 +93,9 @@
 **Vulnerability:** `Generator._has_unsafe_path_syntax` only inspected `os.path.basename(path)` for NTFS Alternate Data Stream colons (`:`) and Windows reserved device names (`CON`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), allowing paths like `C:\temp\CON\verse.png` or `C:\temp\dir:ads\verse.png`.
 **Learning:** Win32 path resolution treats reserved DOS device stems and NTFS ADS `:stream` suffixes in intermediate directory components as device handles or alternate streams even when the final filename is benign.
 **Prevention:** Split the drive letter with `os.path.splitdrive()` and validate every path segment in the remaining path against `:` and `_WINDOWS_DEVICE_NAMES`.
+
+
+## 2026-11-29 - Magic-Byte-Only Raster Validation & Pre-Reparse os.path.isdir()
+**Vulnerability:** `Generator._is_valid_raster_image` only inspected the first 8 magic bytes without checking encoded image dimensions (`<= 16384` per axis, `<= MAX_IMAGE_PIXELS`), and `App.open_output_folder` called `os.path.isdir(folder)` before `_has_reparse_in_lineage(folder)`.
+**Learning:** Magic-byte prefixes pass truncated/polyglot payloads and extreme aspect-ratio pixel bombs into `_valid_image_cache` and `custom_image_path`, while calling `os.path.isdir()` before lineage validation follows symlinks/junctions and contacts UNC shares.
+**Prevention:** Parse header dimensions via `Image.open(..., formats=["PNG", "JPEG"])` inside `_is_valid_raster_image`, block UNC prefixes inside `_has_reparse_in_lineage`, and run syntax/reparse checks before `os.path.isdir()`.

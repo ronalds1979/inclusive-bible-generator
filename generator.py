@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 Image.MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_PIXELS = 25_000_000
+MAX_IMAGE_DIMENSION = 16_384
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -74,6 +75,11 @@ class Generator:
 
     @classmethod
     def _has_reparse_in_lineage(cls, path):
+        if not path or not isinstance(path, str) or "\x00" in path:
+            return True
+        # 🛡️ Sentinel: Block UNC/device prefixes before os.path.lexists so direct callers never trigger SMB connections
+        if path.replace("/", "\\").startswith(("\\\\", "\\??\\")):
+            return True
         curr = os.path.abspath(path)
         visited = set()
         while curr and curr not in visited:
@@ -154,11 +160,21 @@ class Generator:
         try:
             with cls._open_regular_nofollow(path, mode="rb", max_bytes=max_bytes) as f:
                 header = f.read(8)
-        except (OSError, ValueError):
+                is_png = header.startswith(b"\x89PNG\r\n\x1a\n")
+                is_jpeg = header.startswith(b"\xff\xd8\xff")
+                if not (is_png or is_jpeg):
+                    return False
+                # 🛡️ Sentinel: Parse image header dimensions without decoding pixels to reject decompression/aspect bombs early
+                f.seek(0)
+                with Image.open(f, formats=["PNG", "JPEG"]) as img:
+                    w, h = img.size
+                    return (
+                        0 < w <= MAX_IMAGE_DIMENSION
+                        and 0 < h <= MAX_IMAGE_DIMENSION
+                        and w * h <= MAX_IMAGE_PIXELS
+                    )
+        except Exception:
             return False
-        is_png = header.startswith(b"\x89PNG\r\n\x1a\n")
-        is_jpeg = header.startswith(b"\xff\xd8\xff")
-        return is_png or is_jpeg
 
     @classmethod
     def _validate_safe_output_path(cls, output_path):

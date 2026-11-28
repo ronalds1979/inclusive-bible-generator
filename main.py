@@ -1693,8 +1693,12 @@ class App(ctk.CTk):
         if not self.last_generated_image_path:
             return
         lang = self.get_lang_key()
+        if self.generator._has_unsafe_path_syntax(self.last_generated_image_path):
+            self.status_label.configure(text=self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
+            return
         folder = os.path.dirname(os.path.abspath(self.last_generated_image_path))
-        if not os.path.isdir(folder) or self.generator._has_reparse_in_lineage(folder):
+        # 🛡️ Sentinel: Check reparse lineage before os.path.isdir so symlinks/junctions/UNC paths are never stat'd
+        if self.generator._has_reparse_in_lineage(folder) or not os.path.isdir(folder):
             self.status_label.configure(text=self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
             return
         try:

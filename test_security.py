@@ -346,6 +346,22 @@ class TestSecurity(unittest.TestCase):
         self.assertNotIn("\u202e", captured[0])
         self.assertIn("John, chapter 3, verse 16.", captured[0])
 
+    def test_is_valid_raster_image_rejects_corrupted_headers_and_extreme_dimensions(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            truncated_png = os.path.join(tmpdir, "truncated.png")
+            with open(truncated_png, "wb") as f:
+                f.write(b"\x89PNG\r\n\x1a\nnot_an_ihdr_chunk")
+            self.assertFalse(Generator._is_valid_raster_image(truncated_png))
+
+            valid_png = os.path.join(tmpdir, "valid.png")
+            Image.new("RGB", (16, 16), color=(1, 2, 3)).save(valid_png, "PNG")
+            self.assertTrue(Generator._is_valid_raster_image(valid_png))
+            with patch("generator.MAX_IMAGE_DIMENSION", 8):
+                self.assertFalse(Generator._is_valid_raster_image(valid_png))
+
+        with patch("generator.os.path.lexists", side_effect=AssertionError("lexists should not run on UNC paths")):
+            self.assertTrue(Generator._has_reparse_in_lineage(r"\\attacker.example\share\out"))
+
 
 if __name__ == "__main__":
     unittest.main()
