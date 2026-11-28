@@ -218,6 +218,7 @@ class App(ctk.CTk):
         self.verse_input.bind("<Tab>", self._focus_next_widget)
         self.verse_input.bind("<Shift-Tab>", self._focus_prev_widget)
         self.verse_input.bind("<ISO_Left_Tab>", self._focus_prev_widget)
+        self.verse_input.bind("<Control-Return>", self._on_ctrl_return_generate)
 
         # Background Selector
         self.background_label = ctk.CTkLabel(self.left_frame, text="Imagem de Fundo:")
@@ -492,6 +493,8 @@ class App(ctk.CTk):
         # Desktop keyboard shortcuts
         self.bind("<Control-g>", lambda _e: self.generate_content())
         self.bind("<Control-G>", lambda _e: self.generate_content())
+        self.bind("<Control-s>", lambda _e: self.generate_content())
+        self.bind("<Control-S>", lambda _e: self.generate_content())
         self.bind("<Control-f>", lambda _e: self.fetch_verse())
         self.bind("<Control-F>", lambda _e: self.fetch_verse())
         self.bind("<Control-d>", lambda _e: self.load_verse_of_the_day())
@@ -630,7 +633,7 @@ class App(ctk.CTk):
             if self.generate_btn.cget("state") == "disabled" and not getattr(self, "_is_generating", False):
                 self._show_hover_hint("generate_disabled_hint")
             else:
-                self._show_shortcut_hint("generate_btn", "Ctrl+G")
+                self._show_shortcut_hint("generate_btn", "Ctrl+G / Ctrl+S")
 
         clear = lambda _e: self._clear_hover_hint()
         self.generate_btn.bind("<Enter>", show)
@@ -657,6 +660,10 @@ class App(ctk.CTk):
 
     def _focus_prev_widget(self, event):
         event.widget.tk_focusPrev().focus_set()
+        return "break"
+
+    def _on_ctrl_return_generate(self, _event):
+        self.generate_content()
         return "break"
 
     def load_verse_of_the_day(self):
@@ -711,7 +718,7 @@ class App(ctk.CTk):
         dlg.bind("<Escape>", lambda _e: dlg.destroy())
 
         rows = [
-            ("Ctrl+G", self.generator.get_locale_string(lang, "generate_btn")),
+            ("Ctrl+G / Ctrl+S", self.generator.get_locale_string(lang, "generate_btn")),
             ("Ctrl+F", self.generator.get_locale_string(lang, "fetch_verse_btn")),
             ("Ctrl+D", self.generator.get_locale_string(lang, "votd_btn")),
             ("Ctrl+Shift+C", self.generator.get_locale_string(lang, "copy_alt_text_btn")),
