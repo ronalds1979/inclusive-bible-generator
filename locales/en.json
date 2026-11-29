@@ -85,5 +85,8 @@
   "invalid_hex_color_msg": "Invalid hex color. Use #RGB or #RRGGBB (e.g., #FFFFFF).",
   "verse_limit_exceeded_msg": "Verse exceeds the 5,000-character limit. Shorten the text to generate.",
   "reference_placeholder": "e.g., Psalm 119:105",
-  "generate_disabled_hint": "Enter a verse and reference (max 5,000 chars) with a valid color to generate."
+  "generate_disabled_hint": "Enter a verse and reference (max 5,000 chars) with a valid color to generate.",
+  "fetch_disabled_hint": "Enter a Bible reference above to fetch the verse.",
+  "copy_disabled_hint": "Enter a verse and reference to enable copying.",
+  "open_output_disabled_hint": "Generate and save an image first to open its output folder."
 }

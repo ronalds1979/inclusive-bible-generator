@@ -519,7 +519,13 @@ class App(ctk.CTk):
         # Generate Button
         self.generate_btn = ctk.CTkButton(self.left_frame, text="Gerar Conteúdo", command=self.generate_content)
         self.generate_btn.grid(row=13, column=0, columnspan=2, pady=(10, 0), sticky="ew")
-        self._bind_generate_hint()
+        self._bind_hint(
+            self.generate_btn,
+            "generate_btn",
+            "Ctrl+G / Ctrl+S",
+            disabled_hint_key="generate_disabled_hint",
+            disabled_guard=lambda: not getattr(self, "_is_generating", False),
+        )
 
         # Copy/Save Buttons Frame
         self.buttons_frame = ctk.CTkFrame(self.left_frame, fg_color="transparent")
@@ -528,17 +534,23 @@ class App(ctk.CTk):
 
         self.copy_alt_btn = ctk.CTkButton(self.buttons_frame, text="Copiar Alt-Text", command=self.copy_alt, state="disabled")
         self.copy_alt_btn.grid(row=0, column=0, padx=(0, 4), sticky="ew")
-        self._bind_hint(self.copy_alt_btn, "copy_alt_text_btn", "Ctrl+Shift+C")
+        self._bind_hint(self.copy_alt_btn, "copy_alt_text_btn", "Ctrl+Shift+C", disabled_hint_key="copy_disabled_hint")
 
         self.copy_caption_btn = ctk.CTkButton(self.buttons_frame, text="Copiar Legenda", command=self.copy_caption, state="disabled")
         self.copy_caption_btn.grid(row=0, column=1, padx=4, sticky="ew")
-        self._bind_hint(self.copy_caption_btn, "copy_caption_btn", "Ctrl+Shift+L")
+        self._bind_hint(self.copy_caption_btn, "copy_caption_btn", "Ctrl+Shift+L", disabled_hint_key="copy_disabled_hint")
 
         self.open_output_btn = ctk.CTkButton(self.buttons_frame, text="📂 Abrir Pasta", command=self.open_output_folder, state="disabled")
         self.open_output_btn.grid(row=0, column=2, padx=(4, 0), sticky="ew")
-        self._bind_hint(self.open_output_btn, "open_output_btn", "Ctrl+O")
+        self._bind_hint(self.open_output_btn, "open_output_btn", "Ctrl+O", disabled_hint_key="open_output_disabled_hint")
 
-        self._bind_hint(self.fetch_btn, "fetch_verse_btn", "Ctrl+F")
+        self._bind_hint(
+            self.fetch_btn,
+            "fetch_verse_btn",
+            "Ctrl+F",
+            disabled_hint_key="fetch_disabled_hint",
+            disabled_guard=lambda: not getattr(self, "_fetching_verse", False) and not getattr(self, "api_loading", False),
+        )
         self._bind_hint(self.votd_btn, "votd_btn", "Ctrl+D")
 
         # Fixed bottom status bar (always visible regardless of scroll position)
@@ -614,32 +626,25 @@ class App(ctk.CTk):
         if fetch and not getattr(self, "api_loading", False):
             self.fetch_verse()
 
-    def _bind_hint(self, widget, hint_key, shortcut=None):
+    def _bind_hint(self, widget, hint_key, shortcut=None, disabled_hint_key=None, disabled_guard=None):
         """Show status-bar hint on both pointer hover and keyboard focus."""
-        show = (
-            (lambda _e: self._show_shortcut_hint(hint_key, shortcut))
-            if shortcut
-            else (lambda _e: self._show_hover_hint(hint_key))
-        )
+        def show(_e):
+            if (
+                disabled_hint_key
+                and widget.cget("state") == "disabled"
+                and (disabled_guard is None or disabled_guard())
+            ):
+                self._show_hover_hint(disabled_hint_key)
+            elif shortcut:
+                self._show_shortcut_hint(hint_key, shortcut)
+            else:
+                self._show_hover_hint(hint_key)
+
         clear = lambda _e: self._clear_hover_hint()
         widget.bind("<Enter>", show)
         widget.bind("<Leave>", clear)
         widget.bind("<FocusIn>", show)
         widget.bind("<FocusOut>", clear)
-
-    def _bind_generate_hint(self):
-        """Show contextual disabled guidance or Ctrl+G shortcut hint on Generate button."""
-        def show(_e):
-            if self.generate_btn.cget("state") == "disabled" and not getattr(self, "_is_generating", False):
-                self._show_hover_hint("generate_disabled_hint")
-            else:
-                self._show_shortcut_hint("generate_btn", "Ctrl+G / Ctrl+S")
-
-        clear = lambda _e: self._clear_hover_hint()
-        self.generate_btn.bind("<Enter>", show)
-        self.generate_btn.bind("<Leave>", clear)
-        self.generate_btn.bind("<FocusIn>", show)
-        self.generate_btn.bind("<FocusOut>", clear)
 
     def _bind_slider_keys(self, slider, var, step, min_val, max_val, on_change):
         """Allow keyboard arrow keys to adjust CTkSlider values."""

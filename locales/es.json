@@ -85,5 +85,8 @@
   "invalid_hex_color_msg": "Color hexadecimal inválido. Usa #RGB o #RRGGBB (ej: #FFFFFF).",
   "verse_limit_exceeded_msg": "El versículo supera el límite de 5,000 caracteres. Acorta el texto para generar.",
   "reference_placeholder": "ej: Salmos 119:105",
-  "generate_disabled_hint": "Introduce un versículo y referencia (máx. 5,000 caracteres) con un color válido para generar."
+  "generate_disabled_hint": "Introduce un versículo y referencia (máx. 5,000 caracteres) con un color válido para generar.",
+  "fetch_disabled_hint": "Introduce una referencia bíblica arriba para buscar el versículo.",
+  "copy_disabled_hint": "Introduce un versículo y referencia para habilitar la copia.",
+  "open_output_disabled_hint": "Genera y guarda una imagen primero para abrir la carpeta de salida."
 }
