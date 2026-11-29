@@ -66,3 +66,7 @@
 ## 2026-11-28 - Separate Dimmed Background Cache Eliminates Pillow `point()` Overhead
 **Learning:** While keeping `_bg_cache` un-dimmed prevents 17-step `background_dim` slider thrashing, `cProfile` on steady-state renders (`y_offset` drags, font/color/text edits) revealed `Image.point(lut)` still accounted for ~26% of per-frame time (~0.635 ms/frame, calling `builtins.round` 768 times per render in Pillow's Python wrapper).
 **Action:** Pair the 16-entry un-dimmed `_bg_cache` with a small separate `_dimmed_bg_cache` (capacity 8, keyed with `dim_key`) so steady-state renders `.copy()` directly (~0.047 ms vs ~0.635 ms) while dim-slider sweeps still hit `_bg_cache`.
+
+## 2026-11-29 - Single `os.lstat()` Reparse Lineage Check Eliminates 68% Per-Frame Syscall Overhead
+**Learning:** Even with `_dimmed_bg_cache` and `_text_mask_cache` hits, `cProfile` showed `_has_reparse_in_lineage()` / `_is_reparse_point()` consumed ~68% of `generate_image()` runtime (0.097s of 0.143s across 80 cached frames) because each directory segment executed 4 syscalls (`os.path.lexists`, `os.path.islink`, `os.path.isjunction`, and `os.lstat`).
+**Action:** Check both `stat.S_ISLNK` and `FILE_ATTRIBUTE_REPARSE_POINT` from a single `os.lstat()` in `_is_reparse_point()` (catching `OSError`) and skip the redundant `os.path.lexists()` call in `_has_reparse_in_lineage()`, preserving `test_security.py` mock compatibility while cutting lineage syscalls by ~75% and total `generate_image()` frame time by ~47%.

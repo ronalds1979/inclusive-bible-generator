@@ -60,31 +60,30 @@ class Generator:
 
     @staticmethod
     def _is_reparse_point(path):
-        is_junction = getattr(os.path, "isjunction", None)
-        if os.path.islink(path) or (callable(is_junction) and is_junction(path)):
+        # ⚡ Bolt: Detect symlinks and Windows junctions/reparse points with a single os.lstat()
+        # instead of 3 separate probes (islink + isjunction + lstat).
+        try:
+            lst = os.lstat(path)
+        except OSError:
+            return False
+        if stat.S_ISLNK(getattr(lst, "st_mode", 0)):
             return True
-        # 🛡️ Sentinel: Fallback for Python <3.12 on Windows where os.path.isjunction is unavailable
         reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-        if reparse_attr:
-            try:
-                lst = os.lstat(path)
-                return bool(getattr(lst, "st_file_attributes", 0) & reparse_attr)
-            except OSError:
-                return False
-        return False
+        return bool(reparse_attr and (getattr(lst, "st_file_attributes", 0) & reparse_attr))
 
     @classmethod
     def _has_reparse_in_lineage(cls, path):
         if not path or not isinstance(path, str) or "\x00" in path:
             return True
-        # 🛡️ Sentinel: Block UNC/device prefixes before os.path.lexists so direct callers never trigger SMB connections
+        # 🛡️ Sentinel: Block UNC/device prefixes before filesystem syscalls so direct callers never trigger SMB connections
         if path.replace("/", "\\").startswith(("\\\\", "\\??\\")):
             return True
         curr = os.path.abspath(path)
         visited = set()
         while curr and curr not in visited:
             visited.add(curr)
-            if os.path.lexists(curr) and cls._is_reparse_point(curr):
+            # ⚡ Bolt: Skip redundant os.path.lexists() lstat since _is_reparse_point() handles missing paths via OSError
+            if cls._is_reparse_point(curr):
                 return True
             parent = os.path.dirname(curr)
             if parent == curr:
