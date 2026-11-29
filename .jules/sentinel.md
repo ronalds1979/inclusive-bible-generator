@@ -99,3 +99,9 @@
 **Vulnerability:** `Generator._is_valid_raster_image` only inspected the first 8 magic bytes without checking encoded image dimensions (`<= 16384` per axis, `<= MAX_IMAGE_PIXELS`), and `App.open_output_folder` called `os.path.isdir(folder)` before `_has_reparse_in_lineage(folder)`.
 **Learning:** Magic-byte prefixes pass truncated/polyglot payloads and extreme aspect-ratio pixel bombs into `_valid_image_cache` and `custom_image_path`, while calling `os.path.isdir()` before lineage validation follows symlinks/junctions and contacts UNC shares.
 **Prevention:** Parse header dimensions via `Image.open(..., formats=["PNG", "JPEG"])` inside `_is_valid_raster_image`, block UNC prefixes inside `_has_reparse_in_lineage`, and run syntax/reparse checks before `os.path.isdir()`.
+
+
+## 2026-11-29 - Missing MAX_IMAGE_DIMENSION Enforcement in Post-Open Image Decodes
+**Vulnerability:** `Generator.generate_image()` (`generator.py`) and `App._get_background_luminance()` (`main.py`) checked `width * height <= MAX_IMAGE_PIXELS` after opening an image via `_open_regular_nofollow()`, omitting `MAX_IMAGE_DIMENSION` (`16_384`).
+**Learning:** Checking only total pixel count lets extreme-aspect-ratio images (e.g., `1 x 20_000_000`) pass post-open checks in `generate_image()` (TOCTOU) and `_get_background_luminance()` before Pillow `resize()`/`crop()` runs.
+**Prevention:** Centralize dimension and total-pixel bounds in `Generator._has_safe_image_dimensions()` and enforce it after every `Image.open()` call.

@@ -362,6 +362,24 @@ class TestSecurity(unittest.TestCase):
         with patch("generator.os.path.lexists", side_effect=AssertionError("lexists should not run on UNC paths")):
             self.assertTrue(Generator._has_reparse_in_lineage(r"\\attacker.example\share\out"))
 
+    def test_generate_image_rejects_extreme_aspect_ratio_exceeding_max_dimension(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            wide_png = os.path.join(tmpdir, "wide.png")
+            Image.new("RGB", (32, 4), color=(200, 100, 50)).save(wide_png, "PNG")
+            # Total pixels (128) <= MAX_IMAGE_PIXELS (1000), but width (32) > MAX_IMAGE_DIMENSION (16)
+            with patch("generator.MAX_IMAGE_PIXELS", 1000), patch("generator.MAX_IMAGE_DIMENSION", 16):
+                self.assertFalse(Generator._is_valid_raster_image(wide_png))
+                with patch.object(self.generator, "_resolve_valid_image", return_value=(True, 0)):
+                    img = self.generator.generate_image(
+                        "English",
+                        "God is love",
+                        "1 John 4:8",
+                        custom_image_path=wide_png,
+                        background_dim=0.0,
+                        max_dimension=64,
+                    )
+            self.assertEqual(img.getpixel((0, 0)), (36, 54, 68))
+
 
 if __name__ == "__main__":
     unittest.main()

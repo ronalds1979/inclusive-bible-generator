@@ -12,7 +12,7 @@ from PIL import Image
 
 import customtkinter as ctk
 from book_mapping import BOOK_MAPPING
-from generator import Generator, MAX_IMAGE_PIXELS
+from generator import Generator
 from getbible_api import GetBibleAPI
 import pyperclip
 
@@ -1161,8 +1161,9 @@ class App(ctk.CTk):
                     raise ValueError("Invalid raster image header")
                 f.seek(0)
                 with Image.open(f, formats=["PNG", "JPEG"]) as img:
-                    if img.width * img.height > MAX_IMAGE_PIXELS:
-                        raise ValueError("Image dimensions exceed maximum allowed pixels")
+                    # 🛡️ Sentinel: Enforce both MAX_IMAGE_DIMENSION and MAX_IMAGE_PIXELS during background luminance sampling
+                    if not self.generator._has_safe_image_dimensions(*img.size):
+                        raise ValueError("Image dimensions exceed maximum allowed bounds")
                     if img.format == "JPEG":
                         img.draft("RGB", (16, 16))
                     if img.mode in ("RGB", "RGBA", "L"):

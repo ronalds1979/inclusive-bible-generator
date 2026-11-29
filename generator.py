@@ -154,6 +154,14 @@ class Generator:
                 pass
             raise
 
+    @staticmethod
+    def _has_safe_image_dimensions(width, height):
+        return (
+            0 < width <= MAX_IMAGE_DIMENSION
+            and 0 < height <= MAX_IMAGE_DIMENSION
+            and width * height <= MAX_IMAGE_PIXELS
+        )
+
     @classmethod
     def _is_valid_raster_image(cls, path, max_bytes=20 * 1024 * 1024):
         try:
@@ -166,12 +174,7 @@ class Generator:
                 # 🛡️ Sentinel: Parse image header dimensions without decoding pixels to reject decompression/aspect bombs early
                 f.seek(0)
                 with Image.open(f, formats=["PNG", "JPEG"]) as img:
-                    w, h = img.size
-                    return (
-                        0 < w <= MAX_IMAGE_DIMENSION
-                        and 0 < h <= MAX_IMAGE_DIMENSION
-                        and w * h <= MAX_IMAGE_PIXELS
-                    )
+                    return cls._has_safe_image_dimensions(*img.size)
         except Exception:
             return False
 
@@ -575,8 +578,9 @@ class Generator:
                 # 🛡️ Sentinel: Open background via _open_regular_nofollow so O_NOFOLLOW, S_ISREG, and 20 MB descriptor size cap are enforced atomically
                 with self._open_regular_nofollow(bg_path, mode="rb") as f:
                     with Image.open(f, formats=["PNG", "JPEG"]) as raw_img:
-                        if raw_img.width * raw_img.height > MAX_IMAGE_PIXELS:
-                            raise ValueError("Image dimensions exceed maximum allowed pixels")
+                        # 🛡️ Sentinel: Enforce both MAX_IMAGE_DIMENSION and MAX_IMAGE_PIXELS after opening to block extreme-aspect-ratio TOCTOU swaps
+                        if not self._has_safe_image_dimensions(*raw_img.size):
+                            raise ValueError("Image dimensions exceed maximum allowed bounds")
 
                         # ⚡ Bolt: Use libjpeg DCT downscaling during decompression for large JPEGs
                         if raw_img.format == "JPEG":
