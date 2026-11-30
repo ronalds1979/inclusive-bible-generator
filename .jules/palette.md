@@ -58,3 +58,7 @@
 ## 2026-11-27 - CTkTextbox Validation Borders & Guarding Silent Text Truncation
 **Learning:** Unlike `CTkEntry`, CustomTkinter's `CTkTextbox` defaults to `border_width=0` in the theme, so setting `border_color="red"` alone produces no visible error border when input exceeds the 5,000-character limit. Leaving `generate_btn` enabled above 5,000 characters also silently truncated verses on export.
 **Action:** Explicitly toggle `border_width=2` alongside `border_color="red"` on `CTkTextbox` during invalid states (restoring `border_width=0` and the theme border when valid), surface a localized limit error in `status_label`, and disable `generate_btn` while over the character limit.
+
+## 2026-11-30 - CTkButton Clicks Do Not Trigger CTkEntry FocusOut
+**Learning:** On desktop Tkinter/CustomTkinter, clicking a `CTkButton` does not steal keyboard focus from a `CTkEntry`, so `<FocusOut>`-only sync bindings on quick-reference chapter/verse fields leave the main reference input stale when the user clicks Fetch right after typing.
+**Action:** Sync quick-input `CTkEntry` widgets on `<KeyRelease>` (filtering out navigation keys and `Return`) in addition to `<FocusOut>` so dependent action buttons always read the latest input.

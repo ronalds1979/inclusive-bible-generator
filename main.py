@@ -164,12 +164,14 @@ class App(ctk.CTk):
         self.chapter_var = ctk.StringVar(value="119")
         self.chapter_entry = ctk.CTkEntry(self.quick_ref_frame, textvariable=self.chapter_var, width=54)
         self.chapter_entry.grid(row=1, column=1, padx=4)
+        self.chapter_entry.bind("<KeyRelease>", self._on_quick_ref_key_release)
         self.chapter_entry.bind("<Return>", lambda _e: self.apply_quick_reference(fetch=True))
         self.chapter_entry.bind("<FocusOut>", lambda _e: self.apply_quick_reference(fetch=False))
 
         self.verse_num_var = ctk.StringVar(value="105")
         self.verse_num_entry = ctk.CTkEntry(self.quick_ref_frame, textvariable=self.verse_num_var, width=54)
         self.verse_num_entry.grid(row=1, column=2, padx=4)
+        self.verse_num_entry.bind("<KeyRelease>", self._on_quick_ref_key_release)
         self.verse_num_entry.bind("<Return>", lambda _e: self.apply_quick_reference(fetch=True))
         self.verse_num_entry.bind("<FocusOut>", lambda _e: self.apply_quick_reference(fetch=False))
 
@@ -609,6 +611,19 @@ class App(ctk.CTk):
 
     def _get_lang_prefix(self):
         return self.get_lang_key()[:2]
+
+    _QUICK_REF_NAV_KEYS = frozenset({
+        "Tab", "ISO_Left_Tab", "Shift_L", "Shift_R", "Control_L", "Control_R",
+        "Alt_L", "Alt_R", "Left", "Right", "Up", "Down", "Home", "End",
+        "Return", "KP_Enter", "Escape",
+    })
+
+    def _on_quick_ref_key_release(self, event):
+        if getattr(event, "keysym", None) in self._QUICK_REF_NAV_KEYS:
+            return
+        if not self.chapter_var.get().strip():
+            return
+        self.apply_quick_reference(fetch=False)
 
     def apply_quick_reference(self, fetch=True):
         book = self.book_var.get().strip()
