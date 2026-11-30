@@ -105,3 +105,9 @@
 **Vulnerability:** `Generator.generate_image()` (`generator.py`) and `App._get_background_luminance()` (`main.py`) checked `width * height <= MAX_IMAGE_PIXELS` after opening an image via `_open_regular_nofollow()`, omitting `MAX_IMAGE_DIMENSION` (`16_384`).
 **Learning:** Checking only total pixel count lets extreme-aspect-ratio images (e.g., `1 x 20_000_000`) pass post-open checks in `generate_image()` (TOCTOU) and `_get_background_luminance()` before Pillow `resize()`/`crop()` runs.
 **Prevention:** Centralize dimension and total-pixel bounds in `Generator._has_safe_image_dimensions()` and enforce it after every `Image.open()` call.
+
+
+## 2026-11-29 - Path-Based ImageFont.truetype() TOCTOU & Missing SFNT Header Check
+**Vulnerability:** `Generator.generate_image()` (`generator.py`) checked `_is_safe_regular_file(font_path)` and then passed `font_path` by string into `ImageFont.truetype()`, bypassing `_open_regular_nofollow()` and skipping TrueType/OpenType SFNT magic-byte validation.
+**Learning:** Passing a filesystem path to FreeType (`ImageFont.truetype(path)`) re-opens the path on disk without `O_NOFOLLOW`/inode verification and parses arbitrary file headers if a non-font file is placed or swapped in.
+**Prevention:** Read font bytes once via `_open_regular_nofollow()`, verify `\x00\x01\x00\x00`/`OTTO`/`true`/`ttcf` magic bytes, and instantiate `ImageFont.truetype(io.BytesIO(font_bytes), size)`.

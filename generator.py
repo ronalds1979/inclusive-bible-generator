@@ -1,4 +1,5 @@
 import os
+import io
 import json
 import asyncio
 import logging
@@ -366,10 +367,23 @@ class Generator:
 
     @staticmethod
     def _get_font_id(font):
-        font_id = (getattr(font, "path", None), getattr(font, "size", 0))
-        if font_id[0] is None:
+        raw_path = getattr(font, "_cache_path", None) or getattr(font, "path", None)
+        if not isinstance(raw_path, str):
             return id(font)
-        return font_id
+        return (raw_path, getattr(font, "size", 0))
+
+    @classmethod
+    def _load_font_pair(cls, font_path, safe_font_size):
+        # 🛡️ Sentinel: Load fonts via _open_regular_nofollow and verify TrueType/OpenType magic headers before FreeType parsing
+        with cls._open_regular_nofollow(font_path, mode="rb", max_bytes=20 * 1024 * 1024) as f:
+            font_bytes = f.read()
+        if len(font_bytes) < 12 or font_bytes[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
+            raise OSError("Invalid TrueType/OpenType font signature")
+        font_large = ImageFont.truetype(io.BytesIO(font_bytes), safe_font_size)
+        font_small = ImageFont.truetype(io.BytesIO(font_bytes), max(8, int(safe_font_size * 0.66)))
+        font_large._cache_path = font_path
+        font_small._cache_path = font_path
+        return font_large, font_small
 
     def _resolve_valid_image(self, path, max_bytes=20 * 1024 * 1024):
         """Validate raster image path with mtime/size-keyed LRU caching to avoid repeated lineage walks."""
@@ -688,19 +702,13 @@ class Generator:
             font_large, font_small = cached_fonts
         else:
             try:
-                if not self._is_safe_regular_file(font_path):
-                    raise OSError("Unsafe or missing font file")
-                font_large = ImageFont.truetype(font_path, safe_font_size)
-                font_small = ImageFont.truetype(font_path, max(8, int(safe_font_size * 0.66)))
-            except (IOError, OSError):
+                font_large, font_small = self._load_font_pair(font_path, safe_font_size)
+            except (IOError, OSError, ValueError):
                 # Fallback
                 default_font_path = os.path.join(self.fonts_dir, "Roboto-Regular.ttf")
                 try:
-                    if not self._is_safe_regular_file(default_font_path):
-                        raise OSError("Unsafe or missing default font file")
-                    font_large = ImageFont.truetype(default_font_path, safe_font_size)
-                    font_small = ImageFont.truetype(default_font_path, max(8, int(safe_font_size * 0.66)))
-                except (IOError, OSError):
+                    font_large, font_small = self._load_font_pair(default_font_path, safe_font_size)
+                except (IOError, OSError, ValueError):
                     font_large = ImageFont.load_default()
                     font_small = ImageFont.load_default()
             # 🛡️ Sentinel: Bound the font cache size with LRU eviction to prevent cache thrashing on slider drags

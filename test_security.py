@@ -380,6 +380,19 @@ class TestSecurity(unittest.TestCase):
                     )
             self.assertEqual(img.getpixel((0, 0)), (36, 54, 68))
 
+    def test_load_font_pair_enforces_nofollow_and_sfnt_magic_bytes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bogus_font = os.path.join(tmpdir, "bogus.ttf")
+            with open(bogus_font, "wb") as f:
+                f.write(b"NOT_A_VALID_SFNT_FONT_HEADER_PAYLOAD")
+            with self.assertRaises(OSError):
+                Generator._load_font_pair(bogus_font, 24)
+
+            roboto = os.path.join(self.generator.fonts_dir, "Roboto-Regular.ttf")
+            if os.path.isfile(roboto):
+                large, _small = Generator._load_font_pair(roboto, 24)
+                self.assertEqual(Generator._get_font_id(large), (roboto, 24))
+
 
 if __name__ == "__main__":
     unittest.main()
