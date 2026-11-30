@@ -393,6 +393,10 @@ class TestSecurity(unittest.TestCase):
                 large, _small = Generator._load_font_pair(roboto, 24)
                 self.assertEqual(Generator._get_font_id(large), (roboto, 24))
 
+    def test_has_unsafe_path_syntax_blocks_extended_windows_device_names(self):
+        for payload in ["CONIN$", "CONOUT$.png", r"C:\temp\CLOCK$\verse.png", "conin$.mp3"]:
+            self.assertTrue(Generator._has_unsafe_path_syntax(payload), f"Expected rejection for {payload}")
+
 
 if __name__ == "__main__":
     unittest.main()

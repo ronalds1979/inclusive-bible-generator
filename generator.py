@@ -29,7 +29,7 @@ HEX_COLOR_PATTERN = re.compile(r'^#?(?:[0-9a-fA-F]{3}){1,2}$')
 FILENAME_SANITIZE_PATTERN = re.compile(r'[^\w\-]+')
 TEMPLATE_TOKEN_PATTERN = re.compile(r'\{([a-zA-Z_][a-zA-Z0-9_]*)\}')
 _WINDOWS_DEVICE_NAMES = {
-    "CON", "PRN", "AUX", "NUL",
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$",
     "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 }
@@ -678,7 +678,7 @@ class Generator:
 
         # Load font
         # 🛡️ Sentinel: Prevent path traversal by extracting only the basename
-        safe_font_type = os.path.basename(font_type)
+        safe_font_type = os.path.basename(font_type or "Roboto-Regular.ttf")
         font_path = os.path.join(self.fonts_dir, safe_font_type)
         try:
             parsed_font_size = int(font_size)
