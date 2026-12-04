@@ -377,10 +377,10 @@ class Generator:
 
     @classmethod
     def _load_font_pair(cls, font_path, safe_font_size):
-        # 🛡️ Sentinel: Enforce path safety, no-symlink lstat, and SFNT magic headers before FreeType parsing.
+        # 🛡️ Sentinel: Enforce path syntax, full ancestor reparse lineage, no-symlink lstat, and SFNT magic headers before FreeType parsing.
         # ⚡ Bolt: Cache validated SFNT font bytes by (path, mtime_ns, size) so font_size drags
-        # skip repeated reparse lineage walks, os.open(), and 170KB file reads (~75% faster font load).
-        if cls._has_unsafe_path_syntax(font_path):
+        # skip repeated os.open() and 170KB file reads (~75% faster font load).
+        if cls._has_unsafe_path_syntax(font_path) or cls._has_reparse_in_lineage(font_path):
             raise ValueError("Unsafe or invalid regular file")
         lst = os.lstat(font_path)
         reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
