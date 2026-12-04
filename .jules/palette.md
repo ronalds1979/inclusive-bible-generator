@@ -62,3 +62,7 @@
 ## 2026-11-30 - CTkButton Clicks Do Not Trigger CTkEntry FocusOut
 **Learning:** On desktop Tkinter/CustomTkinter, clicking a `CTkButton` does not steal keyboard focus from a `CTkEntry`, so `<FocusOut>`-only sync bindings on quick-reference chapter/verse fields leave the main reference input stale when the user clicks Fetch right after typing.
 **Action:** Sync quick-input `CTkEntry` widgets on `<KeyRelease>` (filtering out navigation keys and `Return`) in addition to `<FocusOut>` so dependent action buttons always read the latest input.
+
+## 2026-12-04 - Shared Status Bar Collisions Between Action Feedback and Hover Hints
+**Learning:** When a single status bar renders both persistent action confirmations/errors and transient pointer-hover/focus hints (`_showing_hover_hint`), updating `status_label` directly from a clicked button leaves `_showing_hover_hint = True`, causing subsequent `<Leave>`/`<FocusOut>` events to overwrite the new confirmation/error with the stale pre-hover text.
+**Action:** Route all persistent status updates through a single `_set_status()` helper that clears `_showing_hover_hint` and `_active_hint_text` before updating `status_label`.

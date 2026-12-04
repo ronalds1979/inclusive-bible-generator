@@ -939,8 +939,7 @@ class App(ctk.CTk):
         self.open_output_btn.configure(text=self.generator.get_locale_string(lang, "open_output_btn"))
         self.contrast_warning_label.configure(text=self.generator.get_locale_string(lang, "contrast_warning_msg"))
         self.contrast_fix_btn.configure(text=self.generator.get_locale_string(lang, "contrast_fix_btn"))
-        self._showing_hover_hint = False
-        self.status_label.configure(text="", text_color="gray")
+        self._set_status("", text_color="gray")
         self._update_contrast_warning()
         self._last_live_texts_key = None
         self._sync_live_output_texts(
@@ -971,7 +970,7 @@ class App(ctk.CTk):
         self.api_loading = False
         self.bible_version_dropdown.configure(values=version_names, state="normal")
         self.bible_version_var.set(version_names[0])
-        self.status_label.configure(text="")
+        self._set_status("")
         self.trigger_preview()
         if not getattr(self, "_initial_verse_loaded", False):
             self._initial_verse_loaded = True
@@ -983,7 +982,7 @@ class App(ctk.CTk):
         self.bible_version_dropdown.configure(values=["-"])
         self.bible_version_var.set("-")
         lang = self.get_lang_key()
-        self.status_label.configure(text=self.generator.get_locale_string(lang, "error_loading_versions_msg"), text_color="red")
+        self._set_status(self.generator.get_locale_string(lang, "error_loading_versions_msg"), text_color="red")
 
     def fetch_verse(self):
         if getattr(self, "_fetching_verse", False) or getattr(self, "api_loading", False):
@@ -994,7 +993,7 @@ class App(ctk.CTk):
         lang = self.get_lang_key()
 
         if version_name == "-" or not reference:
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "missing_version_ref_msg"), text_color="red")
+            self._set_status(self.generator.get_locale_string(lang, "missing_version_ref_msg"), text_color="red")
             if not reference:
                 self.reference_input.focus_set()
             return
@@ -1012,7 +1011,7 @@ class App(ctk.CTk):
 
         def _fetch():
             fetching_msg = self.generator.get_locale_string(lang, "fetching_verse_msg")
-            self.after(0, lambda: self.status_label.configure(text=fetching_msg, text_color="gray"))
+            self.after(0, lambda: self._set_status(fetching_msg, text_color="gray"))
 
             try:
                 content = GetBibleAPI.get_passage(bible_id, reference, lang)
@@ -1048,7 +1047,7 @@ class App(ctk.CTk):
         if content:
             self.verse_input.delete("1.0", "end")
             self.verse_input.insert("1.0", content[:5000])
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "verse_fetched_msg"), text_color="green")
+            self._set_status(self.generator.get_locale_string(lang, "verse_fetched_msg"), text_color="green")
 
             self.fetch_btn.configure(text="✓ " + original_text)
             self._schedule_button_reset(self.fetch_btn, "fetch_verse_btn")
@@ -1056,7 +1055,14 @@ class App(ctk.CTk):
             self.trigger_preview()
         else:
             self.fetch_btn.configure(text=original_text)
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "error_fetching_verse_msg"), text_color="red")
+            self._set_status(self.generator.get_locale_string(lang, "error_fetching_verse_msg"), text_color="red")
+
+    def _set_status(self, text, text_color="gray"):
+        """Update status bar text while clearing active hover/focus hint state."""
+        self._showing_hover_hint = False
+        self._active_hint_text = None
+        if hasattr(self, "status_label"):
+            self.status_label.configure(text=text, text_color=text_color)
 
     def _show_shortcut_hint(self, locale_key, shortcut):
         label = self.generator.get_locale_string(self.get_lang_key(), locale_key)
@@ -1253,9 +1259,8 @@ class App(ctk.CTk):
         lang = self.get_lang_key()
         dim_pct = int(self.bg_dim_var.get())
         msg_key = "contrast_fixed_color_msg" if switched_to_white else "contrast_fixed_dim_msg"
-        self._showing_hover_hint = False
-        self.status_label.configure(
-            text=self.generator.get_locale_string(lang, msg_key, dim=dim_pct),
+        self._set_status(
+            self.generator.get_locale_string(lang, msg_key, dim=dim_pct),
             text_color="green",
         )
 
@@ -1306,9 +1311,8 @@ class App(ctk.CTk):
                 self.verse_input.configure(border_width=2, border_color="red")
                 if hasattr(self, "status_label"):
                     self._showing_verse_limit_error = True
-                    self._showing_hover_hint = False
-                    self.status_label.configure(
-                        text=self.generator.get_locale_string(lang, "verse_limit_exceeded_msg"),
+                    self._set_status(
+                        self.generator.get_locale_string(lang, "verse_limit_exceeded_msg"),
                         text_color="red",
                     )
             else:
@@ -1318,7 +1322,7 @@ class App(ctk.CTk):
                 )
                 if hasattr(self, "status_label") and getattr(self, "_showing_verse_limit_error", False):
                     self._showing_verse_limit_error = False
-                    self.status_label.configure(text="", text_color="gray")
+                    self._set_status("", text_color="gray")
 
         clear_state = "normal" if (verse or reference) else "disabled"
         if getattr(self, "_last_clear_state", None) != clear_state:
@@ -1380,15 +1384,14 @@ class App(ctk.CTk):
             )
             if hasattr(self, "status_label") and getattr(self, "_showing_hex_error", False):
                 self._showing_hex_error = False
-                self.status_label.configure(text="", text_color="gray")
+                self._set_status("", text_color="gray")
         else:
             self.font_color_entry.configure(border_color="red")
             if hasattr(self, "status_label"):
                 self._showing_hex_error = True
-                self._showing_hover_hint = False
                 lang = self.get_lang_key()
-                self.status_label.configure(
-                    text=self.generator.get_locale_string(lang, "invalid_hex_color_msg"),
+                self._set_status(
+                    self.generator.get_locale_string(lang, "invalid_hex_color_msg"),
                     text_color="red",
                 )
 
@@ -1446,8 +1449,8 @@ class App(ctk.CTk):
         if file_path:
             # 🛡️ Sentinel: Reject non-regular files, symlinks/junctions, device names, non-raster files, and oversized files (> 20MB)
             if not self.generator._is_valid_raster_image(file_path):
-                self.status_label.configure(
-                    text=self.generator.get_locale_string(self.get_lang_key(), "image_size_limit_error"),
+                self._set_status(
+                    self.generator.get_locale_string(self.get_lang_key(), "image_size_limit_error"),
                     text_color="red",
                 )
                 return
@@ -1612,7 +1615,7 @@ class App(ctk.CTk):
 
         self._is_generating = True
         self._last_generate_state = "disabled"
-        self.status_label.configure(text=self.generator.get_locale_string(lang, "generating_files_msg"), text_color="gray")
+        self._set_status(self.generator.get_locale_string(lang, "generating_files_msg"), text_color="gray")
         original_generate_text = self.generator.get_locale_string(lang, "generate_btn")
         self.generate_btn.configure(state="disabled", text="⏳ " + original_generate_text)
         self.update()
@@ -1673,7 +1676,7 @@ class App(ctk.CTk):
     def _on_generate_error(self, err_msg, original_generate_text):
         self._is_generating = False
         self._last_generate_state = "normal"
-        self.status_label.configure(text=err_msg, text_color="red")
+        self._set_status(err_msg, text_color="red")
         self.generate_btn.configure(state="normal", text=original_generate_text)
 
     def _on_generate_complete(self, lang, audio_msg, image_save_path, alt_text, caption, audio_error=False):
@@ -1704,7 +1707,7 @@ class App(ctk.CTk):
             lang, "save_success_msg", path=os.path.abspath(image_save_path)
         )
         status_color = ("#B45309", "#FBBF24") if audio_error else "green"
-        self.status_label.configure(text=f"{msg} {saved_msg}{audio_msg}", text_color=status_color)
+        self._set_status(f"{msg} {saved_msg}{audio_msg}", text_color=status_color)
 
         original_text = self.generator.get_locale_string(lang, "generate_btn")
         self.generate_btn.configure(text="✓ " + original_text)
@@ -1715,12 +1718,12 @@ class App(ctk.CTk):
             return
         lang = self.get_lang_key()
         if self.generator._has_unsafe_path_syntax(self.last_generated_image_path):
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
+            self._set_status(self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
             return
         folder = os.path.dirname(os.path.abspath(self.last_generated_image_path))
         # 🛡️ Sentinel: Check reparse lineage before os.path.isdir so symlinks/junctions/UNC paths are never stat'd
         if self.generator._has_reparse_in_lineage(folder) or not os.path.isdir(folder):
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
+            self._set_status(self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
             return
         try:
             if hasattr(os, "startfile"):
@@ -1730,7 +1733,7 @@ class App(ctk.CTk):
             else:
                 subprocess.Popen(["xdg-open", folder])
         except OSError:
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "open_folder_error"), text_color="red")
+            self._set_status(self.generator.get_locale_string(lang, "open_folder_error"), text_color="red")
 
     def copy_alt(self):
         if self.alt_text:
@@ -1738,9 +1741,9 @@ class App(ctk.CTk):
             try:
                 pyperclip.copy(self.alt_text)
             except Exception:
-                self.status_label.configure(text=self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
+                self._set_status(self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
                 return
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
+            self._set_status(self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
             original_text = self.generator.get_locale_string(lang, "copy_alt_text_btn")
             self.copy_alt_btn.configure(text="✓ " + original_text)
             self._schedule_button_reset(self.copy_alt_btn, "copy_alt_text_btn")
@@ -1751,9 +1754,9 @@ class App(ctk.CTk):
             try:
                 pyperclip.copy(self.caption)
             except Exception:
-                self.status_label.configure(text=self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
+                self._set_status(self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
                 return
-            self.status_label.configure(text=self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
+            self._set_status(self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
             original_text = self.generator.get_locale_string(lang, "copy_caption_btn")
             self.copy_caption_btn.configure(text="✓ " + original_text)
             self._schedule_button_reset(self.copy_caption_btn, "copy_caption_btn")
