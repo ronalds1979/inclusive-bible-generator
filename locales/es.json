@@ -88,5 +88,6 @@
   "generate_disabled_hint": "Introduce un versículo y referencia (máx. 5,000 caracteres) con un color válido para generar.",
   "fetch_disabled_hint": "Introduce una referencia bíblica arriba para buscar el versículo.",
   "copy_disabled_hint": "Introduce un versículo y referencia para habilitar la copia.",
-  "open_output_disabled_hint": "Genera y guarda una imagen primero para abrir la carpeta de salida."
+  "open_output_disabled_hint": "Genera y guarda una imagen primero para abrir la carpeta de salida.",
+  "slider_keyboard_hint": "Usa ← / → (Shift para pasos mayores, Inicio/Fin para mín./máx.) para ajustar."
 }

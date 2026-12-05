@@ -662,17 +662,36 @@ class App(ctk.CTk):
         widget.bind("<FocusOut>", clear)
 
     def _bind_slider_keys(self, slider, var, step, min_val, max_val, on_change):
-        """Allow keyboard arrow keys to adjust CTkSlider values."""
-        def adjust(delta):
-            nxt = max(min_val, min(max_val, int(var.get()) + delta))
-            var.set(nxt)
-            on_change(nxt)
+        """Allow keyboard focus and arrow/Home/End keys to adjust CTkSlider values."""
+        slider._canvas.configure(takefocus=1)
+        default_border_color = slider.cget("border_color")
+        focus_border_color = ("#1F6AA5", "#60A5FA")
+
+        def set_value(nxt):
+            clamped = max(min_val, min(max_val, int(nxt)))
+            var.set(clamped)
+            on_change(clamped)
             return "break"
 
-        slider.bind("<Left>", lambda _e: adjust(-step))
-        slider.bind("<Right>", lambda _e: adjust(step))
-        slider.bind("<Shift-Left>", lambda _e: adjust(-step * 2))
-        slider.bind("<Shift-Right>", lambda _e: adjust(step * 2))
+        def on_focus_in(_e):
+            slider.configure(border_color=focus_border_color)
+            self._show_hover_hint("slider_keyboard_hint")
+
+        def on_focus_out(_e):
+            slider.configure(border_color=default_border_color)
+            self._clear_hover_hint()
+
+        slider.bind("<ButtonPress-1>", lambda _e: slider._canvas.focus_set())
+        slider.bind("<FocusIn>", on_focus_in)
+        slider.bind("<FocusOut>", on_focus_out)
+        slider.bind("<Left>", lambda _e: set_value(int(var.get()) - step))
+        slider.bind("<Down>", lambda _e: set_value(int(var.get()) - step))
+        slider.bind("<Right>", lambda _e: set_value(int(var.get()) + step))
+        slider.bind("<Up>", lambda _e: set_value(int(var.get()) + step))
+        slider.bind("<Shift-Left>", lambda _e: set_value(int(var.get()) - step * 2))
+        slider.bind("<Shift-Right>", lambda _e: set_value(int(var.get()) + step * 2))
+        slider.bind("<Home>", lambda _e: set_value(min_val))
+        slider.bind("<End>", lambda _e: set_value(max_val))
 
     def _focus_next_widget(self, event):
         event.widget.tk_focusNext().focus_set()

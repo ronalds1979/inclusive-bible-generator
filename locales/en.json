@@ -88,5 +88,6 @@
   "generate_disabled_hint": "Enter a verse and reference (max 5,000 chars) with a valid color to generate.",
   "fetch_disabled_hint": "Enter a Bible reference above to fetch the verse.",
   "copy_disabled_hint": "Enter a verse and reference to enable copying.",
-  "open_output_disabled_hint": "Generate and save an image first to open its output folder."
+  "open_output_disabled_hint": "Generate and save an image first to open its output folder.",
+  "slider_keyboard_hint": "Use ← / → (Shift for larger steps, Home/End for min/max) to adjust."
 }

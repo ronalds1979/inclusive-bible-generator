@@ -66,3 +66,7 @@
 ## 2026-12-04 - Shared Status Bar Collisions Between Action Feedback and Hover Hints
 **Learning:** When a single status bar renders both persistent action confirmations/errors and transient pointer-hover/focus hints (`_showing_hover_hint`), updating `status_label` directly from a clicked button leaves `_showing_hover_hint = True`, causing subsequent `<Leave>`/`<FocusOut>` events to overwrite the new confirmation/error with the stale pre-hover text.
 **Action:** Route all persistent status updates through a single `_set_status()` helper that clears `_showing_hover_hint` and `_active_hint_text` before updating `status_label`.
+
+## 2026-12-05 - CustomTkinter CTkSlider Keyboard Tab Reachability
+**Learning:** `CTkSlider` renders onto an internal `tkinter.Canvas` (`slider._canvas`) with `takefocus=''` by default, so binding `<Left>`/`<Right>` on the slider never enables keyboard Tab navigation or click-to-focus.
+**Action:** Configure `slider._canvas.configure(takefocus=1)`, focus `slider._canvas` on `<ButtonPress-1>`, toggle `border_color` on `<FocusIn>`/`<FocusOut>` for a clear focus ring, and wire `<Home>`/`<End>`/`<Up>`/`<Down>` alongside status hints.
