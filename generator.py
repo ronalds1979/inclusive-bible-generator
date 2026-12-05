@@ -135,8 +135,12 @@ class Generator:
         lst = os.lstat(path)
         if stat.S_ISLNK(lst.st_mode) or cls._is_reparse_point(path):
             raise ValueError("Refusing to open symlink or reparse point")
+        # 🛡️ Sentinel: Verify regular-file mode and size before os.open() and pass O_NONBLOCK so FIFO/device swaps cannot block
+        if not stat.S_ISREG(lst.st_mode) or not (0 < lst.st_size <= max_bytes):
+            raise ValueError("Path is not a regular file within allowed size")
+        open_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         # 🛡️ Sentinel: Open with O_NOFOLLOW where supported and verify inode/lineage identity (guards Windows where O_NOFOLLOW is 0)
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(path, open_flags)
         try:
             st = os.fstat(fd)
             if not stat.S_ISREG(st.st_mode) or not (0 < st.st_size <= max_bytes):
@@ -228,7 +232,8 @@ class Generator:
 
     def load_locales(self):
         locales_dir = os.path.join(self.base_dir, "locales")
-        if not os.path.isdir(locales_dir):
+        # 🛡️ Sentinel: Check reparse lineage before os.path.isdir so symlinked/junctioned locale folders are never followed
+        if self._has_reparse_in_lineage(locales_dir) or not os.path.isdir(locales_dir):
             return
         for filename in sorted(ALLOWED_LOCALE_FILES):
             locale_path = os.path.join(locales_dir, filename)

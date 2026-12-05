@@ -111,3 +111,8 @@
 **Vulnerability:** `Generator.generate_image()` (`generator.py`) checked `_is_safe_regular_file(font_path)` and then passed `font_path` by string into `ImageFont.truetype()`, bypassing `_open_regular_nofollow()` and skipping TrueType/OpenType SFNT magic-byte validation.
 **Learning:** Passing a filesystem path to FreeType (`ImageFont.truetype(path)`) re-opens the path on disk without `O_NOFOLLOW`/inode verification and parses arbitrary file headers if a non-font file is placed or swapped in.
 **Prevention:** Read font bytes once via `_open_regular_nofollow()`, verify `\x00\x01\x00\x00`/`OTTO`/`true`/`ttcf` magic bytes, and instantiate `ImageFont.truetype(io.BytesIO(font_bytes), size)`.
+
+## 2026-12-05 - Missing Pre-Open Regular-File & Non-Blocking Guard in _open_regular_nofollow()
+**Vulnerability:** `Generator._open_regular_nofollow()` (`generator.py`) checked `S_ISLNK` on `os.lstat(path)` before calling `os.open()`, without verifying `stat.S_ISREG(lst.st_mode)` or `O_NONBLOCK` prior to `os.open()`, and `load_locales()` called `os.path.isdir(locales_dir)` before `_has_reparse_in_lineage()`.
+**Learning:** Checking `S_ISREG` only via `os.fstat(fd)` after `os.open()` allows a FIFO or device node swapped between `_is_safe_regular_file()` and `os.open()` to block or trigger device side-effects during `open()`.
+**Prevention:** Validate `stat.S_ISREG(lst.st_mode)` and size bounds on `os.lstat()` before `os.open()`, pass `os.O_NONBLOCK` where available, and run `_has_reparse_in_lineage()` before `os.path.isdir()` in `load_locales()`.

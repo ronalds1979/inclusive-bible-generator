@@ -402,6 +402,29 @@ class TestSecurity(unittest.TestCase):
         for payload in ["CONIN$", "CONOUT$.png", r"C:\temp\CLOCK$\verse.png", "conin$.mp3"]:
             self.assertTrue(Generator._has_unsafe_path_syntax(payload), f"Expected rejection for {payload}")
 
+    def test_open_regular_nofollow_rejects_nonregular_before_open_and_guards_locales(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sample = os.path.join(tmpdir, "fifo.txt")
+            with open(sample, "wb") as f:
+                f.write(b"ok")
+
+            fifo_stat = os.stat_result((0o010644, 111, 222, 1, 0, 0, 2, 0, 0, 0))
+            with patch.object(Generator, "_is_safe_regular_file", return_value=True), patch.object(
+                Generator, "_is_reparse_point", return_value=False
+            ), patch("generator.os.lstat", return_value=fifo_stat), patch(
+                "generator.os.open", side_effect=AssertionError("os.open should not run on non-regular files")
+            ):
+                with self.assertRaises(ValueError):
+                    Generator._open_regular_nofollow(sample, mode="rb")
+
+        locales_dir = os.path.join(self.generator.base_dir, "locales")
+        self.generator.locales.clear()
+        with patch.object(
+            Generator, "_has_reparse_in_lineage", side_effect=lambda p: p == locales_dir
+        ), patch("generator.os.path.isdir", side_effect=AssertionError("os.path.isdir should not run on reparse locales_dir")):
+            self.generator.load_locales()
+            self.assertEqual(self.generator.locales, {})
+
 
 if __name__ == "__main__":
     unittest.main()
