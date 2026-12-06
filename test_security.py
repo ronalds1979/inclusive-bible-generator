@@ -425,6 +425,29 @@ class TestSecurity(unittest.TestCase):
             self.generator.load_locales()
             self.assertEqual(self.generator.locales, {})
 
+    def test_is_safe_regular_file_and_resolve_valid_image_reject_lstat_reparse_point(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            valid_png = os.path.join(tmpdir, "valid.png")
+            Image.new("RGB", (8, 8), color=(1, 2, 3)).save(valid_png, "PNG")
+            # Warm cache with valid file first
+            self.assertEqual(self.generator._resolve_valid_image(valid_png)[0], True)
+
+            reparse_stat = type(
+                "S",
+                (),
+                {
+                    "st_mode": 0o100644,
+                    "st_size": os.path.getsize(valid_png),
+                    "st_mtime_ns": os.lstat(valid_png).st_mtime_ns,
+                    "st_file_attributes": 0x400,
+                },
+            )()
+            with patch.object(Generator, "_has_reparse_in_lineage", return_value=False), patch(
+                "generator.stat.FILE_ATTRIBUTE_REPARSE_POINT", 0x400, create=True
+            ), patch("generator.os.lstat", return_value=reparse_stat):
+                self.assertFalse(Generator._is_safe_regular_file(valid_png))
+                self.assertEqual(self.generator._resolve_valid_image(valid_png), (False, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

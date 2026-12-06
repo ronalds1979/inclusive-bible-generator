@@ -116,6 +116,17 @@ class Generator:
                 return True
         return False
 
+    @staticmethod
+    def _is_safe_lstat_regular(st, max_bytes=20 * 1024 * 1024):
+        """Verify lstat metadata describes a regular, non-reparse file within max_bytes."""
+        reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+        return (
+            not stat.S_ISLNK(st.st_mode)
+            and stat.S_ISREG(st.st_mode)
+            and not (reparse_attr and (getattr(st, "st_file_attributes", 0) & reparse_attr))
+            and 0 < st.st_size <= max_bytes
+        )
+
     @classmethod
     def _is_safe_regular_file(cls, path, max_bytes=20 * 1024 * 1024):
         if cls._has_unsafe_path_syntax(path):
@@ -123,7 +134,8 @@ class Generator:
         if cls._has_reparse_in_lineage(path):
             return False
         try:
-            return os.path.isfile(path) and 0 < os.path.getsize(path) <= max_bytes
+            # 🛡️ Sentinel: Use non-following os.lstat() instead of os.path.isfile()/getsize() so swapped symlinks/reparse points are rejected atomically
+            return cls._is_safe_lstat_regular(os.lstat(path), max_bytes=max_bytes)
         except OSError:
             return False
 
@@ -388,13 +400,7 @@ class Generator:
         if cls._has_unsafe_path_syntax(font_path) or cls._has_reparse_in_lineage(font_path):
             raise ValueError("Unsafe or invalid regular file")
         lst = os.lstat(font_path)
-        reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-        if (
-            stat.S_ISLNK(lst.st_mode)
-            or not stat.S_ISREG(lst.st_mode)
-            or (reparse_attr and (getattr(lst, "st_file_attributes", 0) & reparse_attr))
-            or not (0 < lst.st_size <= 20 * 1024 * 1024)
-        ):
+        if not cls._is_safe_lstat_regular(lst, max_bytes=20 * 1024 * 1024):
             raise ValueError("Unsafe or invalid font file")
 
         cache_key = (font_path, lst.st_mtime_ns, lst.st_size)
@@ -431,7 +437,8 @@ class Generator:
             st = os.lstat(path)
         except OSError:
             return False, 0
-        if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or not (0 < st.st_size <= max_bytes):
+        # 🛡️ Sentinel: Reject Windows reparse points on lstat before consulting _valid_image_cache
+        if not self._is_safe_lstat_regular(st, max_bytes=max_bytes):
             return False, 0
 
         cache_key = (path, st.st_mtime_ns, st.st_size)
