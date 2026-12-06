@@ -1596,10 +1596,21 @@ class App(ctk.CTk):
 
         verse, reference, background, font_type, font_color, font_size, y_offset, aspect_ratio, custom_image_path, background_dim = self.get_current_params()
         raw_verse_len = len(self.verse_input.get("1.0", "end-1c").strip())
-        if not verse or not reference or raw_verse_len > 5000 or not self._is_valid_hex_color():
+        lang = self.get_lang_key()
+        if not self._is_valid_hex_color():
+            self._set_status(self.generator.get_locale_string(lang, "invalid_hex_color_msg"), text_color="red")
+            if self.font_color_entry.winfo_ismapped():
+                self.font_color_entry.focus_set()
+            return
+        if raw_verse_len > 5000:
+            self._set_status(self.generator.get_locale_string(lang, "verse_limit_exceeded_msg"), text_color="red")
+            self.verse_input.focus_set()
+            return
+        if not verse or not reference:
+            self._set_status(self.generator.get_locale_string(lang, "generate_disabled_hint"), text_color="red")
+            self._focus_missing_verse_or_ref()
             return
 
-        lang = self.get_lang_key()
         lang_code = "pt" if lang == "pt-BR" else lang
 
         safe_ref = self.generator.sanitize_filename(reference)
@@ -1732,10 +1743,17 @@ class App(ctk.CTk):
         self.generate_btn.configure(text="✓ " + original_text)
         self._schedule_button_reset(self.generate_btn, "generate_btn")
 
+    def _focus_missing_verse_or_ref(self):
+        if not self.reference_input.get().strip():
+            self.reference_input.focus_set()
+        else:
+            self.verse_input.focus_set()
+
     def open_output_folder(self):
-        if not self.last_generated_image_path:
-            return
         lang = self.get_lang_key()
+        if not self.last_generated_image_path:
+            self._set_status(self.generator.get_locale_string(lang, "open_output_disabled_hint"), text_color="red")
+            return
         if self.generator._has_unsafe_path_syntax(self.last_generated_image_path):
             self._set_status(self.generator.get_locale_string(lang, "folder_unavailable_error"), text_color="red")
             return
@@ -1754,31 +1772,27 @@ class App(ctk.CTk):
         except OSError:
             self._set_status(self.generator.get_locale_string(lang, "open_folder_error"), text_color="red")
 
+    def _copy_generated_text(self, text, button, btn_locale_key):
+        lang = self.get_lang_key()
+        if not text:
+            self._set_status(self.generator.get_locale_string(lang, "copy_disabled_hint"), text_color="red")
+            self._focus_missing_verse_or_ref()
+            return
+        try:
+            pyperclip.copy(text)
+        except Exception:
+            self._set_status(self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
+            return
+        self._set_status(self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
+        original_text = self.generator.get_locale_string(lang, btn_locale_key)
+        button.configure(text="✓ " + original_text)
+        self._schedule_button_reset(button, btn_locale_key)
+
     def copy_alt(self):
-        if self.alt_text:
-            lang = self.get_lang_key()
-            try:
-                pyperclip.copy(self.alt_text)
-            except Exception:
-                self._set_status(self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
-                return
-            self._set_status(self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
-            original_text = self.generator.get_locale_string(lang, "copy_alt_text_btn")
-            self.copy_alt_btn.configure(text="✓ " + original_text)
-            self._schedule_button_reset(self.copy_alt_btn, "copy_alt_text_btn")
+        self._copy_generated_text(self.alt_text, self.copy_alt_btn, "copy_alt_text_btn")
 
     def copy_caption(self):
-        if self.caption:
-            lang = self.get_lang_key()
-            try:
-                pyperclip.copy(self.caption)
-            except Exception:
-                self._set_status(self.generator.get_locale_string(lang, "clipboard_error"), text_color="red")
-                return
-            self._set_status(self.generator.get_locale_string(lang, "copy_success_msg"), text_color="green")
-            original_text = self.generator.get_locale_string(lang, "copy_caption_btn")
-            self.copy_caption_btn.configure(text="✓ " + original_text)
-            self._schedule_button_reset(self.copy_caption_btn, "copy_caption_btn")
+        self._copy_generated_text(self.caption, self.copy_caption_btn, "copy_caption_btn")
 
 if __name__ == "__main__":
     app = App()
