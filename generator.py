@@ -450,50 +450,46 @@ class Generator:
                 self._valid_image_cache.popitem(last=False)
         return True, int(st.st_mtime)
 
-    def _measure_multiline_text(self, draw, text, font):
-        """Return (width, height) of wrapped multiline text, cached by (text, font_id)."""
-        cache_key = ("multi", text, self._get_font_id(font))
+    def _get_text_bbox(self, draw, text, font, is_multiline, align="left"):
+        """Return (left, top, right, bottom) bounding box, LRU-cached by (is_multiline, text, font_id, align)."""
+        # ⚡ Bolt: Share one cached textbbox/multiline_textbbox result between layout centering
+        # and glyph mask sizing so typing and font-size sweeps never measure text twice per frame.
+        cache_key = ("bbox", is_multiline, text, self._get_font_id(font), align)
         with self._cache_lock:
             cached = self._text_metrics_cache.get(cache_key)
             if cached is not None:
                 self._text_metrics_cache.move_to_end(cache_key)
                 return cached
 
-        try:
-            bbox = draw.multiline_textbbox((0, 0), text, font=font)
-            dims = (bbox[2] - bbox[0], bbox[3] - bbox[1])
-        except AttributeError:
-            # Fallback for older Pillow
-            dims = draw.textsize(text, font=font)
-
+        bbox = (
+            draw.multiline_textbbox((0, 0), text, font=font, align=align)
+            if is_multiline
+            else draw.textbbox((0, 0), text, font=font)
+        )
         with self._cache_lock:
-            self._text_metrics_cache[cache_key] = dims
+            self._text_metrics_cache[cache_key] = bbox
             self._text_metrics_cache.move_to_end(cache_key)
             if len(self._text_metrics_cache) > 256:
                 self._text_metrics_cache.popitem(last=False)
-        return dims
+        return bbox
+
+    def _measure_multiline_text(self, draw, text, font, align="left"):
+        """Return (width, height) of wrapped multiline text, cached by (text, font_id, align)."""
+        try:
+            bbox = self._get_text_bbox(draw, text, font, True, align=align)
+            return (bbox[2] - bbox[0], bbox[3] - bbox[1])
+        except AttributeError:
+            # Fallback for older Pillow
+            return draw.textsize(text, font=font)
 
     def _measure_single_text_width(self, draw, text, font):
         """Return width of a single-line string, cached by (text, font_id)."""
-        cache_key = ("single", text, self._get_font_id(font))
-        with self._cache_lock:
-            cached = self._text_metrics_cache.get(cache_key)
-            if cached is not None:
-                self._text_metrics_cache.move_to_end(cache_key)
-                return cached
-
         try:
-            bbox = draw.textbbox((0, 0), text, font=font)
-            width = bbox[2] - bbox[0]
+            bbox = self._get_text_bbox(draw, text, font, False, align="left")
+            return bbox[2] - bbox[0]
         except AttributeError:
             width, _ = draw.textsize(text, font=font)
-
-        with self._cache_lock:
-            self._text_metrics_cache[cache_key] = width
-            self._text_metrics_cache.move_to_end(cache_key)
-            if len(self._text_metrics_cache) > 256:
-                self._text_metrics_cache.popitem(last=False)
-        return width
+            return width
 
     def _get_text_mask(self, draw, text, font, align, x_frac, y_frac, is_multiline):
         """Render and LRU-cache a subpixel-aligned 'L' alpha mask for repeated draws."""
@@ -511,11 +507,7 @@ class Generator:
                 self._text_mask_cache.move_to_end(cache_key)
                 return cached
 
-        bbox = (
-            draw.multiline_textbbox((0, 0), text, font=font, align=align)
-            if is_multiline
-            else draw.textbbox((0, 0), text, font=font)
-        )
+        bbox = self._get_text_bbox(draw, text, font, is_multiline, align=align)
         x0 = math.floor(bbox[0]) - 2
         y0 = math.floor(bbox[1]) - 2
         x1 = math.ceil(bbox[2]) + 2
@@ -758,7 +750,7 @@ class Generator:
         wrapped_verse = self.wrap_text(verse, font_large, max_width, draw)
 
         # Calculate text position to center it
-        verse_width, verse_height = self._measure_multiline_text(draw, wrapped_verse, font_large)
+        verse_width, verse_height = self._measure_multiline_text(draw, wrapped_verse, font_large, align="center")
 
         x_text = (target_width - verse_width) / 2
         # Apply y_offset
