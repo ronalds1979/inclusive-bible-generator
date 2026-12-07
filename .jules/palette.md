@@ -70,3 +70,7 @@
 ## 2026-12-05 - CustomTkinter CTkSlider Keyboard Tab Reachability
 **Learning:** `CTkSlider` renders onto an internal `tkinter.Canvas` (`slider._canvas`) with `takefocus=''` by default, so binding `<Left>`/`<Right>` on the slider never enables keyboard Tab navigation or click-to-focus.
 **Action:** Configure `slider._canvas.configure(takefocus=1)`, focus `slider._canvas` on `<ButtonPress-1>`, toggle `border_color` on `<FocusIn>`/`<FocusOut>` for a clear focus ring, and wire `<Home>`/`<End>`/`<Up>`/`<Down>` alongside status hints.
+
+## 2026-12-07 - CustomTkinter CTkButton Keyboard Tab Reachability & Activation
+**Learning:** Like `CTkSlider`, CustomTkinter's `CTkButton` renders onto an internal `tkinter.Canvas` (`button._canvas`) with `takefocus=''` by default and binds no `<Return>`/`<space>` keys or visible focus ring—so `<FocusIn>`/`<FocusOut>` status hints and `button.focus_set()` (e.g., on the shortcuts dialog Close button) silently fail for keyboard-only users.
+**Action:** Configure `button._canvas.configure(takefocus=1)` inside a shared `_bind_button_keyboard` helper wired through `_bind_hint`, toggle a high-contrast `border_width`/`border_color` focus ring on `<FocusIn>`/`<FocusOut>`, bind `<Return>`/`<KP_Enter>`/`<space>` to `button.invoke()`, and restore focus to a neighboring `_canvas` before hiding self-dismissing controls (`clear_custom_img_btn`, `contrast_fix_btn`, or modal dialogs).

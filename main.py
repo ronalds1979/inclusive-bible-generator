@@ -254,6 +254,7 @@ class App(ctk.CTk):
         self.custom_image_path = None
         self.custom_image_btn = ctk.CTkButton(self.bg_frame, text="Selecionar Imagem Personalizada", command=self.select_custom_image)
         self.custom_image_btn.grid(row=0, column=1, padx=(5, 0), sticky="ew")
+        self._bind_button_keyboard(self.custom_image_btn)
 
         self.clear_custom_img_btn = ctk.CTkButton(
             self.bg_frame,
@@ -641,8 +642,33 @@ class App(ctk.CTk):
         if fetch and not getattr(self, "api_loading", False):
             self.fetch_verse()
 
+    def _bind_button_keyboard(self, button):
+        """Enable Tab reachability, visible focus ring, and Enter/Space activation on CTkButton."""
+        button._canvas.configure(takefocus=1)
+        orig_bw = button.cget("border_width")
+        orig_bc = button.cget("border_color")
+        focus_bc = ("#0F172A", "#F8FAFC")
+
+        def on_focus_in(_e):
+            button.configure(border_width=max(2, orig_bw), border_color=focus_bc)
+
+        def on_focus_out(_e):
+            button.configure(border_width=orig_bw, border_color=orig_bc)
+
+        def activate(_e):
+            button.invoke()
+            return "break"
+
+        button.bind("<FocusIn>", on_focus_in)
+        button.bind("<FocusOut>", on_focus_out)
+        button.bind("<Return>", activate)
+        button.bind("<KP_Enter>", activate)
+        button.bind("<space>", activate)
+
     def _bind_hint(self, widget, hint_key, shortcut=None, disabled_hint_key=None, disabled_guard=None):
         """Show status-bar hint on both pointer hover and keyboard focus."""
+        if isinstance(widget, ctk.CTkButton):
+            self._bind_button_keyboard(widget)
         def show(_e):
             if (
                 disabled_hint_key
@@ -754,7 +780,12 @@ class App(ctk.CTk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        dlg.bind("<Escape>", lambda _e: dlg.destroy())
+        def close_dialog(_e=None):
+            dlg.destroy()
+            self.shortcuts_btn._canvas.focus_set()
+
+        dlg.bind("<Escape>", close_dialog)
+        dlg.protocol("WM_DELETE_WINDOW", close_dialog)
 
         rows = [
             ("Ctrl+G / Ctrl+S", self.generator.get_locale_string(lang, "generate_btn")),
@@ -783,10 +814,11 @@ class App(ctk.CTk):
             dlg,
             text=self.generator.get_locale_string(lang, "shortcuts_close"),
             width=100,
-            command=dlg.destroy,
+            command=close_dialog,
         )
         close_btn.pack(pady=(0, 14))
-        close_btn.focus_set()
+        self._bind_button_keyboard(close_btn)
+        close_btn._canvas.focus_set()
 
     def _on_bg_dim_changed(self, value):
         self.trigger_preview()
@@ -1274,6 +1306,8 @@ class App(ctk.CTk):
             else:
                 needed_dim = 45
             self.bg_dim_var.set(needed_dim)
+        if self.focus_get() in (self.contrast_fix_btn, self.contrast_fix_btn._canvas):
+            self.bg_dim_slider._canvas.focus_set()
         self.trigger_preview()
         lang = self.get_lang_key()
         dim_pct = int(self.bg_dim_var.get())
@@ -1457,6 +1491,8 @@ class App(ctk.CTk):
         self.custom_image_path = None
         if choice and choice != self.bg_var.get():
             self.bg_var.set(choice)
+        if self.focus_get() in (self.clear_custom_img_btn, self.clear_custom_img_btn._canvas):
+            self.custom_image_btn._canvas.focus_set()
         self.clear_custom_img_btn.grid_remove()
         self.trigger_preview()
 
