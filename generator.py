@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 Image.MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_DIMENSION = 16_384
+MAX_TEXT_MASK_PIXELS = 4_000_000
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -519,7 +520,16 @@ class Generator:
         y0 = math.floor(bbox[1]) - 2
         x1 = math.ceil(bbox[2]) + 2
         y1 = math.ceil(bbox[3]) + 2
-        mask = Image.new("L", (max(1, x1 - x0), max(1, y1 - y0)), 0)
+        mask_w = max(1, x1 - x0)
+        mask_h = max(1, y1 - y0)
+        # 🛡️ Sentinel: Bound offscreen glyph mask dimensions/pixels to prevent OOM DoS on unspaced or multiline text
+        if (
+            mask_w > MAX_IMAGE_DIMENSION
+            or mask_h > MAX_IMAGE_DIMENSION
+            or (mask_w * mask_h) > MAX_TEXT_MASK_PIXELS
+        ):
+            return None
+        mask = Image.new("L", (mask_w, mask_h), 0)
         mask_draw = ImageDraw.Draw(mask)
         if is_multiline:
             mask_draw.multiline_text((x_frac - x0, y_frac - y0), text, font=font, fill=255, align=align)
@@ -533,6 +543,21 @@ class Generator:
             if len(self._text_mask_cache) > 64:
                 self._text_mask_cache.popitem(last=False)
         return entry
+
+    def _draw_text_with_cached_mask(self, img, draw, text, font, align, x, y, rgba_color, is_multiline):
+        """Draw text using the cached glyph mask when within safe bounds, else draw directly."""
+        bbox_method = "multiline_textbbox" if is_multiline else "textbbox"
+        mask_entry = None
+        if hasattr(draw, bbox_method):
+            ix, iy = math.floor(x), math.floor(y)
+            mask_entry = self._get_text_mask(draw, text, font, align, x - ix, y - iy, is_multiline)
+        if mask_entry is not None:
+            mx0, my0, mask = mask_entry
+            img.paste(rgba_color[:3], (ix + mx0, iy + my0), mask)
+        elif is_multiline:
+            draw.multiline_text((x, y), text, font=font, fill=rgba_color, align=align)
+        else:
+            draw.text((x, y), text, font=font, fill=rgba_color)
 
     def generate_image(self, lang, verse, reference, background_filename="default.png", custom_image_path=None, aspect_ratio="1:1", font_type="Roboto-Regular.ttf", font_color="#FFFFFF", font_size=60, y_offset=0, max_dimension=None, background_dim=0.5):
         verse = self.sanitize_text(verse, max_len=5000)
@@ -766,14 +791,7 @@ class Generator:
         # ⚡ Bolt: Cache rasterized glyph masks keyed by (text, font, subpixel offset) so
         # y_offset drags, background_dim ticks, and background swaps paste pre-rendered masks (~78% faster).
         if wrapped_verse:
-            if hasattr(draw, "multiline_textbbox"):
-                ix_text, iy_text = math.floor(x_text), math.floor(y_text)
-                vx0, vy0, verse_mask = self._get_text_mask(
-                    draw, wrapped_verse, font_large, "center", x_text - ix_text, y_text - iy_text, True
-                )
-                img.paste(rgba_color[:3], (ix_text + vx0, iy_text + vy0), verse_mask)
-            else:
-                draw.multiline_text((x_text, y_text), wrapped_verse, font=font_large, fill=rgba_color, align="center")
+            self._draw_text_with_cached_mask(img, draw, wrapped_verse, font_large, "center", x_text, y_text, rgba_color, True)
 
         # Draw reference
         ref_width = self._measure_single_text_width(draw, reference, font_small)
@@ -782,14 +800,7 @@ class Generator:
         y_ref = y_text + verse_height + int(safe_font_size * 0.66)
 
         if reference:
-            if hasattr(draw, "textbbox"):
-                ix_ref, iy_ref = math.floor(x_ref), math.floor(y_ref)
-                rx0, ry0, ref_mask = self._get_text_mask(
-                    draw, reference, font_small, "left", x_ref - ix_ref, y_ref - iy_ref, False
-                )
-                img.paste(rgba_color[:3], (ix_ref + rx0, iy_ref + ry0), ref_mask)
-            else:
-                draw.text((x_ref, y_ref), reference, font=font_small, fill=rgba_color)
+            self._draw_text_with_cached_mask(img, draw, reference, font_small, "left", x_ref, y_ref, rgba_color, False)
 
         return img
 

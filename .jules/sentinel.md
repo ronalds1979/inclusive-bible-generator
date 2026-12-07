@@ -116,3 +116,8 @@
 **Vulnerability:** `Generator._open_regular_nofollow()` (`generator.py`) checked `S_ISLNK` on `os.lstat(path)` before calling `os.open()`, without verifying `stat.S_ISREG(lst.st_mode)` or `O_NONBLOCK` prior to `os.open()`, and `load_locales()` called `os.path.isdir(locales_dir)` before `_has_reparse_in_lineage()`.
 **Learning:** Checking `S_ISREG` only via `os.fstat(fd)` after `os.open()` allows a FIFO or device node swapped between `_is_safe_regular_file()` and `os.open()` to block or trigger device side-effects during `open()`.
 **Prevention:** Validate `stat.S_ISREG(lst.st_mode)` and size bounds on `os.lstat()` before `os.open()`, pass `os.O_NONBLOCK` where available, and run `_has_reparse_in_lineage()` before `os.path.isdir()` in `load_locales()`.
+
+## 2026-12-07 - Unbounded Offscreen Text-Mask Allocation & Cache Memory Exhaustion
+**Vulnerability:** `Generator._get_text_mask()` (`generator.py`) allocated `Image.new("L", ...)` directly from text bounding boxes and cached up to 64 masks in `_text_mask_cache`, bypassing Pillow's `Image.MAX_IMAGE_PIXELS` (which only applies to `Image.open()`) and `MAX_IMAGE_DIMENSION`.
+**Learning:** `wrap_text()` only splits on ASCII spaces, so unspaced or newline-heavy inputs up to 5,000 characters can produce massive offscreen glyph masks (tens to hundreds of MB per entry, multi-GB across the 64-entry LRU cache).
+**Prevention:** Enforce `MAX_IMAGE_DIMENSION` and `MAX_TEXT_MASK_PIXELS` (`4_000_000`) inside `_get_text_mask()` before calling `Image.new()`, returning `None` so `generate_image()` falls back to direct bounded-canvas drawing.

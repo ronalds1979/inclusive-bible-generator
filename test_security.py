@@ -448,6 +448,23 @@ class TestSecurity(unittest.TestCase):
                 self.assertFalse(Generator._is_safe_regular_file(valid_png))
                 self.assertEqual(self.generator._resolve_valid_image(valid_png), (False, 0))
 
+    def test_get_text_mask_bounds_large_allocations_and_falls_back(self):
+        from PIL import ImageDraw, ImageFont
+
+        canvas = Image.new("RGB", (64, 64), color=(0, 0, 0))
+        draw = ImageDraw.Draw(canvas)
+        font = ImageFont.load_default()
+        with patch.object(self.generator, "_get_text_bbox", return_value=(0, 0, 5000, 5000)):
+            mask_entry = self.generator._get_text_mask(draw, "oversized", font, "center", 0.0, 0.0, True)
+        self.assertIsNone(mask_entry)
+        self.assertEqual(len(self.generator._text_mask_cache), 0)
+
+        # Fallback rendering via generate_image must still succeed without OOM
+        oversized_verse = ("W" * 100 + "\n") * 49
+        img = self.generator.generate_image("English", oversized_verse, "John 3:16", font_size=120)
+        self.assertEqual(img.size, (1080, 1080))
+        self.assertEqual(len(self.generator._text_mask_cache), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
