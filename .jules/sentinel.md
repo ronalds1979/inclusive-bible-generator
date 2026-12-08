@@ -121,3 +121,8 @@
 **Vulnerability:** `Generator._get_text_mask()` (`generator.py`) allocated `Image.new("L", ...)` directly from text bounding boxes and cached up to 64 masks in `_text_mask_cache`, bypassing Pillow's `Image.MAX_IMAGE_PIXELS` (which only applies to `Image.open()`) and `MAX_IMAGE_DIMENSION`.
 **Learning:** `wrap_text()` only splits on ASCII spaces, so unspaced or newline-heavy inputs up to 5,000 characters can produce massive offscreen glyph masks (tens to hundreds of MB per entry, multi-GB across the 64-entry LRU cache).
 **Prevention:** Enforce `MAX_IMAGE_DIMENSION` and `MAX_TEXT_MASK_PIXELS` (`4_000_000`) inside `_get_text_mask()` before calling `Image.new()`, returning `None` so `generate_image()` falls back to direct bounded-canvas drawing.
+
+## 2026-12-08 - Background Luminance Cache Bypassing Reparse Validation & Unsanitized UI Filenames
+**Vulnerability:** `App._get_background_luminance()` (`main.py`) checked `_bg_luminance_cache` keyed solely by `bg_path` before syntax, reparse, or `os.lstat()` validation and cached fallback values on errors, while `select_custom_image()` and `_on_generate_complete()` displayed raw filenames/paths without stripping Bidi/control chars.
+**Learning:** Caching file-derived UI metadata by raw path string undermines `Generator._resolve_valid_image()` reparse/TOCTOU invariants across cache hits.
+**Prevention:** Always run `_has_unsafe_path_syntax()`, `_has_reparse_in_lineage()`, and `_is_safe_lstat_regular(os.lstat(path))` before consulting `(path, st_mtime_ns, st_size)` caches, never cache fallback error results, and sanitize local filenames with `Generator.sanitize_text()` before UI rendering.

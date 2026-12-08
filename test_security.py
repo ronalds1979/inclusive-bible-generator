@@ -465,6 +465,41 @@ class TestSecurity(unittest.TestCase):
         self.assertEqual(img.size, (1080, 1080))
         self.assertEqual(len(self.generator._text_mask_cache), 1)
 
+    def test_background_luminance_cache_revalidates_reparse_and_file_changes(self):
+        from collections import OrderedDict
+        import main
+
+        app = main.App.__new__(main.App)
+        app.generator = self.generator
+        app.bg_var = None
+        app._bg_luminance_cache = OrderedDict()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            img_path = os.path.join(tmpdir, "bg.png")
+            Image.new("RGB", (32, 32), color=(0, 0, 0)).save(img_path, "PNG")
+            app.custom_image_path = img_path
+
+            dark_lum = app._get_background_luminance()
+            self.assertLess(dark_lum, 0.05)
+
+            # Replacing image with a bright one (different size/mtime) must invalidate cache
+            Image.new("RGB", (48, 48), color=(255, 255, 255)).save(img_path, "PNG")
+            bright_lum = app._get_background_luminance()
+            self.assertGreater(bright_lum, 0.9)
+
+            # Reparse-point swap on cached path must return fallback without reading cached entry
+            with patch.object(Generator, "_has_reparse_in_lineage", return_value=True):
+                self.assertEqual(app._get_background_luminance(), 0.25)
+
+            # Invalid/non-raster file must not pollute luminance cache
+            bad_path = os.path.join(tmpdir, "bad.png")
+            with open(bad_path, "wb") as f:
+                f.write(b"NOT_AN_IMAGE")
+            app.custom_image_path = bad_path
+            self.assertEqual(app._get_background_luminance(), 0.25)
+            bad_st = os.lstat(bad_path)
+            self.assertNotIn((bad_path, bad_st.st_mtime_ns, bad_st.st_size), app._bg_luminance_cache)
+
 
 if __name__ == "__main__":
     unittest.main()

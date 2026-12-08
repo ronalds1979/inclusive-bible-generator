@@ -1216,14 +1216,26 @@ class App(ctk.CTk):
             self.generator.backgrounds_dir,
             os.path.basename(self.bg_var.get() or "default.png"),
         )
+        # 🛡️ Sentinel: Validate syntax, reparse lineage, and regular-file lstat before consulting cache
+        if self.generator._has_unsafe_path_syntax(bg_path) or self.generator._has_reparse_in_lineage(bg_path):
+            return 0.25
+        try:
+            st = os.lstat(bg_path)
+        except OSError:
+            return 0.25
+        if not self.generator._is_safe_lstat_regular(st):
+            return 0.25
+
+        cache_key = (bg_path, st.st_mtime_ns, st.st_size)
         cache = getattr(self, "_bg_luminance_cache", None)
         if cache is None:
             cache = OrderedDict()
             self._bg_luminance_cache = cache
-        if bg_path in cache:
-            cache.move_to_end(bg_path)
-            return cache[bg_path]
+        if cache_key in cache:
+            cache.move_to_end(cache_key)
+            return cache[cache_key]
         lum = 0.25
+        sampled = False
         try:
             # 🛡️ Sentinel: Single O_NOFOLLOW open + magic-byte check, avoiding duplicate lineage walks
             # ⚡ Bolt: Use JPEG DCT draft downscaling and resize before RGB conversion / flat byte sampling
@@ -1251,11 +1263,13 @@ class App(ctk.CTk):
                             self._rgb_relative_luminance(raw[i], raw[i + 1], raw[i + 2])
                             for i in range(0, len(raw), 3)
                         ) / total_pixels
+                        sampled = True
         except Exception:
             pass
-        cache[bg_path] = lum
-        if len(cache) > 32:
-            cache.popitem(last=False)
+        if sampled:
+            cache[cache_key] = lum
+            if len(cache) > 32:
+                cache.popitem(last=False)
         return lum
 
     def _compute_contrast_ratio(self):
@@ -1510,7 +1524,9 @@ class App(ctk.CTk):
                 )
                 return
             self.custom_image_path = file_path
-            self.bg_var.set(f"Custom: {os.path.basename(file_path)}")
+            # 🛡️ Sentinel: Strip control and Unicode Bidi override characters before displaying filenames in UI labels
+            safe_name = self.generator.sanitize_text(os.path.basename(file_path), max_len=120) or "custom"
+            self.bg_var.set(f"Custom: {safe_name}")
             self.clear_custom_img_btn.grid()
             self.trigger_preview()
 
@@ -1723,8 +1739,9 @@ class App(ctk.CTk):
                 if audio_future is not None:
                     try:
                         audio_path = audio_future.result()
+                        safe_audio_path = self.generator.sanitize_text(os.path.abspath(audio_path), max_len=300)
                         audio_msg = self.generator.get_locale_string(
-                            lang, "audio_saved_msg", path=os.path.abspath(audio_path)
+                            lang, "audio_saved_msg", path=safe_audio_path
                         )
                     except Exception:
                         # 🛡️ Sentinel: Do not leak exception strings
@@ -1769,8 +1786,9 @@ class App(ctk.CTk):
 
         # Status Label (include saved image path and use warning color on partial TTS failure)
         msg = self.generator.get_locale_string(lang, "success_msg")
+        safe_image_path = self.generator.sanitize_text(os.path.abspath(image_save_path), max_len=300)
         saved_msg = self.generator.get_locale_string(
-            lang, "save_success_msg", path=os.path.abspath(image_save_path)
+            lang, "save_success_msg", path=safe_image_path
         )
         status_color = ("#B45309", "#FBBF24") if audio_error else "green"
         self._set_status(f"{msg} {saved_msg}{audio_msg}", text_color=status_color)
