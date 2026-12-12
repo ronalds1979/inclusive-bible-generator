@@ -74,3 +74,7 @@
 ## 2026-12-07 - CustomTkinter CTkButton Keyboard Tab Reachability & Activation
 **Learning:** Like `CTkSlider`, CustomTkinter's `CTkButton` renders onto an internal `tkinter.Canvas` (`button._canvas`) with `takefocus=''` by default and binds no `<Return>`/`<space>` keys or visible focus ring—so `<FocusIn>`/`<FocusOut>` status hints and `button.focus_set()` (e.g., on the shortcuts dialog Close button) silently fail for keyboard-only users.
 **Action:** Configure `button._canvas.configure(takefocus=1)` inside a shared `_bind_button_keyboard` helper wired through `_bind_hint`, toggle a high-contrast `border_width`/`border_color` focus ring on `<FocusIn>`/`<FocusOut>`, bind `<Return>`/`<KP_Enter>`/`<space>` to `button.invoke()`, and restore focus to a neighboring `_canvas` before hiding self-dismissing controls (`clear_custom_img_btn`, `contrast_fix_btn`, or modal dialogs).
+
+## 2026-12-12 - CustomTkinter CTkCheckBox Keyboard Tab Reachability & Toggle
+**Learning:** Like `CTkSlider` and `CTkButton`, CustomTkinter's `CTkCheckBox` renders onto an internal `tkinter.Canvas` (`checkbox._canvas`) with `takefocus=''` by default and binds no `<space>`/`<Return>` toggle or focus ring, making the TTS audio toggle unreachable by keyboard Tab.
+**Action:** Configure `checkbox._canvas.configure(takefocus=1)` inside `_bind_checkbox_keyboard` wired through `_bind_hint`, highlight `border_color` on `<FocusIn>`/`<FocusOut>`, and bind `<Return>`/`<KP_Enter>`/`<space>` to `checkbox.toggle()`.

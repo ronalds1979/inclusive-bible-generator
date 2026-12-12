@@ -472,6 +472,7 @@ class App(ctk.CTk):
         self.audio_generate_var = ctk.BooleanVar(value=False)
         self.audio_generate_checkbox = ctk.CTkCheckBox(self.audio_config_frame, text="Gerar Áudio (TTS)?", variable=self.audio_generate_var, command=self.toggle_audio_options)
         self.audio_generate_checkbox.grid(row=0, column=0, pady=(0, 5), padx=(0, 5), sticky="w")
+        self._bind_hint(self.audio_generate_checkbox, "audio_checkbox_hint", "Space")
 
         self.gender_label = ctk.CTkLabel(self.audio_config_frame, text="Voz:")
         self.gender_label.grid(row=0, column=1, pady=(0, 5), padx=5, sticky="w")
@@ -665,10 +666,34 @@ class App(ctk.CTk):
         button.bind("<KP_Enter>", activate)
         button.bind("<space>", activate)
 
+    def _bind_checkbox_keyboard(self, checkbox):
+        """Enable Tab reachability, visible focus ring, and Space/Enter toggle on CTkCheckBox."""
+        checkbox._canvas.configure(takefocus=1)
+        orig_bc = checkbox.cget("border_color")
+        focus_bc = ("#1F6AA5", "#60A5FA")
+
+        def on_focus_in(_e):
+            checkbox.configure(border_color=focus_bc)
+
+        def on_focus_out(_e):
+            checkbox.configure(border_color=orig_bc)
+
+        def activate(_e):
+            checkbox.toggle()
+            return "break"
+
+        checkbox.bind("<FocusIn>", on_focus_in)
+        checkbox.bind("<FocusOut>", on_focus_out)
+        checkbox.bind("<Return>", activate)
+        checkbox.bind("<KP_Enter>", activate)
+        checkbox.bind("<space>", activate)
+
     def _bind_hint(self, widget, hint_key, shortcut=None, disabled_hint_key=None, disabled_guard=None):
         """Show status-bar hint on both pointer hover and keyboard focus."""
         if isinstance(widget, ctk.CTkButton):
             self._bind_button_keyboard(widget)
+        elif isinstance(widget, ctk.CTkCheckBox):
+            self._bind_checkbox_keyboard(widget)
         def show(_e):
             if (
                 disabled_hint_key

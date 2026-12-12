@@ -89,5 +89,6 @@
   "fetch_disabled_hint": "Informe uma referência bíblica acima para buscar o versículo.",
   "copy_disabled_hint": "Informe um versículo e referência para habilitar a cópia.",
   "open_output_disabled_hint": "Gere e salve uma imagem primeiro para abrir a pasta de saída.",
-  "slider_keyboard_hint": "Use ← / → (Shift para passos maiores, Home/End para mín./máx.) para ajustar."
+  "slider_keyboard_hint": "Use ← / → (Shift para passos maiores, Home/End para mín./máx.) para ajustar.",
+  "audio_checkbox_hint": "Ativar ou desativar a geração de áudio (TTS)"
 }
