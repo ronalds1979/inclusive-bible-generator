@@ -90,5 +90,6 @@
   "copy_disabled_hint": "Introduce un versículo y referencia para habilitar la copia.",
   "open_output_disabled_hint": "Genera y guarda una imagen primero para abrir la carpeta de salida.",
   "slider_keyboard_hint": "Usa ← / → (Shift para pasos mayores, Inicio/Fin para mín./máx.) para ajustar.",
-  "audio_checkbox_hint": "Activar o desactivar la generación de audio (TTS)"
+  "audio_checkbox_hint": "Activar o desactivar la generación de audio (TTS)",
+  "dropdown_keyboard_hint": "Pulsa Espacio, Enter o ↑ / ↓ para abrir el menú de opciones."
 }

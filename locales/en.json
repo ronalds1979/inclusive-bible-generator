@@ -90,5 +90,6 @@
   "copy_disabled_hint": "Enter a verse and reference to enable copying.",
   "open_output_disabled_hint": "Generate and save an image first to open its output folder.",
   "slider_keyboard_hint": "Use ← / → (Shift for larger steps, Home/End for min/max) to adjust.",
-  "audio_checkbox_hint": "Enable or disable text-to-speech audio generation"
+  "audio_checkbox_hint": "Enable or disable text-to-speech audio generation",
+  "dropdown_keyboard_hint": "Press Space, Enter, or ↑ / ↓ to open the dropdown menu."
 }

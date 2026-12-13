@@ -485,6 +485,9 @@ class App(ctk.CTk):
             state="disabled"
         )
         self.gender_dropdown.grid(row=1, column=1, padx=(5, 0), sticky="ew")
+        for dd in (self.lang_dropdown, self.bible_version_dropdown, self.book_dropdown, self.bg_dropdown,
+                   self.font_dropdown, self.font_color_dropdown, self.aspect_ratio_dropdown, self.gender_dropdown):
+            self._bind_option_menu_keyboard(dd)
         self.toggle_audio_options()
 
         # Bind text inputs to preview
@@ -688,12 +691,47 @@ class App(ctk.CTk):
         checkbox.bind("<KP_Enter>", activate)
         checkbox.bind("<space>", activate)
 
+    def _bind_option_menu_keyboard(self, option_menu, show_hint=True):
+        """Enable Tab reachability, focus ring, and keyboard menu activation on CTkOptionMenu."""
+        canvas = option_menu._canvas
+        canvas.configure(takefocus=1)
+
+        def draw_ring(_e=None):
+            canvas.delete("focus_ring")
+            w, h = canvas.winfo_width(), canvas.winfo_height()
+            if w > 4 and h > 4:
+                color = option_menu._apply_appearance_mode(("#0F172A", "#F8FAFC"))
+                canvas.create_rectangle(1, 1, w - 2, h - 2, outline=color, width=2, tags="focus_ring")
+
+        def open_menu(_e):
+            values = option_menu.cget("values") or []
+            if option_menu.cget("state") == "disabled" or not values:
+                return "break"
+            idx = values.index(option_menu.get()) if option_menu.get() in values else 0
+            try:
+                option_menu._dropdown_menu.tk_popup(
+                    option_menu.winfo_rootx(), option_menu.winfo_rooty() + option_menu.winfo_height(), idx
+                )
+            finally:
+                option_menu._dropdown_menu.grab_release()
+            canvas.focus_set()
+            draw_ring()
+            return "break"
+
+        canvas.bind("<FocusIn>", lambda _e: (draw_ring(), show_hint and self._show_hover_hint("dropdown_keyboard_hint")), add=True)
+        canvas.bind("<FocusOut>", lambda _e: (canvas.delete("focus_ring"), show_hint and self._clear_hover_hint()), add=True)
+        canvas.bind("<Configure>", lambda _e: canvas.find_withtag("focus_ring") and draw_ring(), add=True)
+        for seq in ("<Return>", "<KP_Enter>", "<space>", "<Down>", "<Up>", "<Alt-Down>"):
+            canvas.bind(seq, open_menu, add=True)
+
     def _bind_hint(self, widget, hint_key, shortcut=None, disabled_hint_key=None, disabled_guard=None):
         """Show status-bar hint on both pointer hover and keyboard focus."""
         if isinstance(widget, ctk.CTkButton):
             self._bind_button_keyboard(widget)
         elif isinstance(widget, ctk.CTkCheckBox):
             self._bind_checkbox_keyboard(widget)
+        elif isinstance(widget, ctk.CTkOptionMenu):
+            self._bind_option_menu_keyboard(widget, show_hint=False)
         def show(_e):
             if (
                 disabled_hint_key
@@ -877,9 +915,11 @@ class App(ctk.CTk):
     def toggle_audio_options(self):
         if self.audio_generate_var.get():
             self.gender_dropdown.configure(state="normal")
+            self.gender_dropdown._canvas.configure(takefocus=1)
             self.gender_label.configure(text_color=("gray10", "gray90"))
         else:
             self.gender_dropdown.configure(state="disabled")
+            self.gender_dropdown._canvas.configure(takefocus=0)
             self.gender_label.configure(text_color=("gray55", "gray50"))
 
     def get_lang_key(self):
