@@ -500,6 +500,25 @@ class TestSecurity(unittest.TestCase):
             bad_st = os.lstat(bad_path)
             self.assertNotIn((bad_path, bad_st.st_mtime_ns, bad_st.st_size), app._bg_luminance_cache)
 
+    def test_has_reparse_in_lineage_blocks_unc_cwd_and_open_output_uses_explore(self):
+        import main
+
+        with patch("generator.os.path.abspath", return_value=r"\\attacker-server\share\assets\default.png"), patch(
+            "generator.os.lstat", side_effect=AssertionError("os.lstat must not be called on UNC path")
+        ):
+            self.assertTrue(Generator._has_reparse_in_lineage("assets/default.png"))
+
+        app = main.App.__new__(main.App)
+        app.generator = self.generator
+        app.get_lang_key = lambda: "en"
+        app._set_status = lambda *args, **kwargs: None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            img_path = os.path.join(tmpdir, "verse.png")
+            app.last_generated_image_path = img_path
+            with patch.object(main.os, "startfile", create=True) as mock_startfile:
+                app.open_output_folder()
+                mock_startfile.assert_called_once_with(os.path.abspath(tmpdir), "explore")
+
 
 if __name__ == "__main__":
     unittest.main()

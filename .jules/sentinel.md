@@ -126,3 +126,8 @@
 **Vulnerability:** `App._get_background_luminance()` (`main.py`) checked `_bg_luminance_cache` keyed solely by `bg_path` before syntax, reparse, or `os.lstat()` validation and cached fallback values on errors, while `select_custom_image()` and `_on_generate_complete()` displayed raw filenames/paths without stripping Bidi/control chars.
 **Learning:** Caching file-derived UI metadata by raw path string undermines `Generator._resolve_valid_image()` reparse/TOCTOU invariants across cache hits.
 **Prevention:** Always run `_has_unsafe_path_syntax()`, `_has_reparse_in_lineage()`, and `_is_safe_lstat_regular(os.lstat(path))` before consulting `(path, st_mtime_ns, st_size)` caches, never cache fallback error results, and sanitize local filenames with `Generator.sanitize_text()` before UI rendering.
+
+## 2026-12-13 - Relative-to-UNC CWD SMB Leak & Pre-Reparse Asset Listing
+**Vulnerability:** `Generator._has_reparse_in_lineage()` (`generator.py`) only checked UNC/device prefixes before `os.path.abspath()`, `App.__init__()` (`main.py`) ran `os.listdir()` on `backgrounds_dir`/`fonts_dir` without checking `_has_reparse_in_lineage()` or filtering Bidi/control filenames, and `open_output_folder()` called `os.startfile(folder)` without `"explore"`.
+**Learning:** Resolving a relative path via `os.path.abspath()` when the process CWD is a UNC share produces a UNC path that leaks Net-NTLMv2 credentials on subsequent `os.lstat()` calls, and omitting `"explore"` in `os.startfile()` allows a TOCTOU-swapped file to execute instead of opening Explorer.
+**Prevention:** Re-check UNC/device prefixes after `os.path.abspath()`, validate directory reparse lineage and filename sanitization before `os.listdir()`, and pass `"explore"` to `os.startfile()` for folder opens.

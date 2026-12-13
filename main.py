@@ -233,11 +233,16 @@ class App(ctk.CTk):
 
         self.bg_var = ctk.StringVar(value="default.png")
         try:
-            bg_files = [
-                f for f in os.listdir(self.generator.backgrounds_dir)
-                if (f.endswith('.png') or f.endswith('.jpg'))
-                and self.generator._is_safe_regular_file(os.path.join(self.generator.backgrounds_dir, f))
-            ]
+            # 🛡️ Sentinel: Check reparse lineage before listing asset directories and reject Bidi/control chars in filenames
+            if not self.generator._has_reparse_in_lineage(self.generator.backgrounds_dir):
+                bg_files = [
+                    f for f in os.listdir(self.generator.backgrounds_dir)
+                    if (f.endswith('.png') or f.endswith('.jpg'))
+                    and self.generator.sanitize_text(f) == f
+                    and self.generator._is_safe_regular_file(os.path.join(self.generator.backgrounds_dir, f))
+                ]
+            else:
+                bg_files = []
         except OSError:
             bg_files = []
         if not bg_files:
@@ -341,11 +346,16 @@ class App(ctk.CTk):
 
         self.font_var = ctk.StringVar(value="Roboto-Regular.ttf")
         try:
-            font_files = [
-                f for f in os.listdir(self.generator.fonts_dir)
-                if f.endswith('.ttf')
-                and self.generator._is_safe_regular_file(os.path.join(self.generator.fonts_dir, f))
-            ]
+            # 🛡️ Sentinel: Check reparse lineage before listing font directory and reject Bidi/control chars in filenames
+            if not self.generator._has_reparse_in_lineage(self.generator.fonts_dir):
+                font_files = [
+                    f for f in os.listdir(self.generator.fonts_dir)
+                    if f.endswith('.ttf')
+                    and self.generator.sanitize_text(f) == f
+                    and self.generator._is_safe_regular_file(os.path.join(self.generator.fonts_dir, f))
+                ]
+            else:
+                font_files = []
         except OSError:
             font_files = []
         if not font_files:
@@ -1883,7 +1893,8 @@ class App(ctk.CTk):
             return
         try:
             if hasattr(os, "startfile"):
-                os.startfile(folder)
+                # 🛡️ Sentinel: Pass "explore" verb so Windows opens Explorer rather than executing a TOCTOU-swapped target
+                os.startfile(folder, "explore")
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", folder])
             else:

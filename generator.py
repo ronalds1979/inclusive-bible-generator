@@ -77,10 +77,12 @@ class Generator:
     def _has_reparse_in_lineage(cls, path):
         if not path or not isinstance(path, str) or "\x00" in path:
             return True
-        # 🛡️ Sentinel: Block UNC/device prefixes before filesystem syscalls so direct callers never trigger SMB connections
+        # 🛡️ Sentinel: Block UNC/device prefixes before and after abspath (prevents SMB leaks when CWD is UNC)
         if path.replace("/", "\\").startswith(("\\\\", "\\??\\")):
             return True
         curr = os.path.abspath(path)
+        if curr.replace("/", "\\").startswith(("\\\\", "\\??\\")):
+            return True
         visited = set()
         while curr and curr not in visited:
             visited.add(curr)
