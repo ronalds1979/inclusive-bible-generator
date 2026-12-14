@@ -131,3 +131,8 @@
 **Vulnerability:** `Generator._has_reparse_in_lineage()` (`generator.py`) only checked UNC/device prefixes before `os.path.abspath()`, `App.__init__()` (`main.py`) ran `os.listdir()` on `backgrounds_dir`/`fonts_dir` without checking `_has_reparse_in_lineage()` or filtering Bidi/control filenames, and `open_output_folder()` called `os.startfile(folder)` without `"explore"`.
 **Learning:** Resolving a relative path via `os.path.abspath()` when the process CWD is a UNC share produces a UNC path that leaks Net-NTLMv2 credentials on subsequent `os.lstat()` calls, and omitting `"explore"` in `os.startfile()` allows a TOCTOU-swapped file to execute instead of opening Explorer.
 **Prevention:** Re-check UNC/device prefixes after `os.path.abspath()`, validate directory reparse lineage and filename sanitization before `os.listdir()`, and pass `"explore"` to `os.startfile()` for folder opens.
+
+## 2026-12-14 - Unsynchronized Cache Mutations in DARKEN_LUTS and wrap_text
+**Vulnerability:** `Generator._get_darken_lut()` and `Generator.wrap_text()` (`generator.py`) read, mutated, and cleared the class-level `DARKEN_LUTS` dictionary and per-font `word_widths` dictionaries inside `_word_width_cache` without holding a lock while preview and export threads ran concurrently.
+**Learning:** Locking only around top-level `_wrap_cache` lookups while mutating nested `word_widths` or shared class-level `DARKEN_LUTS` outside locks leaves concurrent threads exposed to data races and eviction/bound corruption.
+**Prevention:** Guard `DARKEN_LUTS` with `cls._lut_lock`, snapshot `word_widths` under `self._cache_lock`, and merge new per-font word widths back under `self._cache_lock`.

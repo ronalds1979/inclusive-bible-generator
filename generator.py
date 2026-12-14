@@ -214,18 +214,21 @@ class Generator:
     # ⚡ Bolt: Precompute 50% darken lookup table and cache custom dimming LUTs
     DARKEN_LUT = [int(i * 127 / 255) for i in range(256)] * 3
     DARKEN_LUTS = {0.5: DARKEN_LUT}
+    _lut_lock = threading.Lock()
 
     @classmethod
     def _get_darken_lut(cls, dim_key):
-        lut = cls.DARKEN_LUTS.get(dim_key)
-        if lut is None:
-            if len(cls.DARKEN_LUTS) > 32:
-                cls.DARKEN_LUTS.clear()
-                cls.DARKEN_LUTS[0.5] = cls.DARKEN_LUT
-            dim_factor = 1.0 - dim_key
-            lut = [int(i * dim_factor) for i in range(256)] * 3
-            cls.DARKEN_LUTS[dim_key] = lut
-        return lut
+        # 🛡️ Sentinel: Synchronize class-level LUT cache across concurrent preview and export threads
+        with cls._lut_lock:
+            lut = cls.DARKEN_LUTS.get(dim_key)
+            if lut is None:
+                if len(cls.DARKEN_LUTS) > 32:
+                    cls.DARKEN_LUTS.clear()
+                    cls.DARKEN_LUTS[0.5] = cls.DARKEN_LUT
+                dim_factor = 1.0 - dim_key
+                lut = [int(i * dim_factor) for i in range(256)] * 3
+                cls.DARKEN_LUTS[dim_key] = lut
+            return lut
 
     def __init__(self):
         self.base_dir = BASE_DIR
@@ -847,19 +850,12 @@ class Generator:
             if cache_key in self._wrap_cache:
                 self._wrap_cache.move_to_end(cache_key)
                 return self._wrap_cache[cache_key]
-            word_widths = self._word_width_cache.get(font_id)
-            if word_widths is not None:
+            cached_widths = self._word_width_cache.get(font_id)
+            if cached_widths is not None:
                 self._word_width_cache.move_to_end(font_id)
-
-        if word_widths is None:
-            word_widths = {}
-            with self._cache_lock:
-                if font_id in self._word_width_cache:
-                    word_widths = self._word_width_cache[font_id]
-                else:
-                    self._word_width_cache[font_id] = word_widths
-                    if len(self._word_width_cache) > 32:
-                        self._word_width_cache.popitem(last=False)
+                local_word_widths = dict(cached_widths)
+            else:
+                local_word_widths = {}
 
         # ⚡ Bolt: Measure words individually and accumulate widths
         # to avoid O(n²) string concatenation and re-measuring during wrap.
@@ -875,17 +871,20 @@ class Generator:
         except AttributeError:
             measure = lambda t: font.getsize(t)[0]
 
-        space_width = word_widths.get(" ")
+        new_word_widths = {}
+        space_width = local_word_widths.get(" ")
         if space_width is None:
             space_width = measure(" ")
-            word_widths[" "] = space_width
+            local_word_widths[" "] = space_width
+            new_word_widths[" "] = space_width
 
         for word in words:
-            w = word_widths.get(word)
+            w = local_word_widths.get(word)
             if w is None:
                 w = measure(word)
-                if len(word_widths) < 2048:
-                    word_widths[word] = w
+                if len(local_word_widths) < 2048:
+                    local_word_widths[word] = w
+                    new_word_widths[word] = w
 
             if current_line:
                 if current_width + space_width + w > max_width:
@@ -904,7 +903,25 @@ class Generator:
 
         wrapped = '\n'.join(lines)
         # ⚡ Bolt: Bound the cache size with LRU eviction
+        # 🛡️ Sentinel: Merge per-font word-width updates under _cache_lock to prevent concurrent dict mutation races
         with self._cache_lock:
+            if new_word_widths:
+                word_widths = self._word_width_cache.get(font_id)
+                if word_widths is None:
+                    word_widths = {}
+                    self._word_width_cache[font_id] = word_widths
+                    if len(self._word_width_cache) > 32:
+                        self._word_width_cache.popitem(last=False)
+                else:
+                    self._word_width_cache.move_to_end(font_id)
+                remaining = 2048 - len(word_widths)
+                if remaining > 0:
+                    for k, v in new_word_widths.items():
+                        if k not in word_widths:
+                            word_widths[k] = v
+                            remaining -= 1
+                            if remaining <= 0:
+                                break
             self._wrap_cache[cache_key] = wrapped
             self._wrap_cache.move_to_end(cache_key)
             if len(self._wrap_cache) > 256:

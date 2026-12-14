@@ -519,6 +519,28 @@ class TestSecurity(unittest.TestCase):
                 app.open_output_folder()
                 mock_startfile.assert_called_once_with(os.path.abspath(tmpdir), "explore")
 
+    def test_concurrent_lut_and_wrap_text_caches_are_thread_safe_and_bounded(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from PIL import ImageDraw, ImageFont
+
+        canvas = Image.new("RGB", (64, 64), color=(0, 0, 0))
+        draw = ImageDraw.Draw(canvas)
+        font = ImageFont.load_default()
+
+        def worker(idx):
+            lut = Generator._get_darken_lut(round(0.01 * ((idx % 45) + 1), 2))
+            assert len(lut) == 256 * 3
+            words = " ".join(f"w{idx}_{j}" for j in range(20))
+            wrapped = self.generator.wrap_text(words, font, 80, draw)
+            assert wrapped
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(worker, range(120)))
+
+        self.assertLessEqual(len(Generator.DARKEN_LUTS), 33)
+        for widths in self.generator._word_width_cache.values():
+            self.assertLessEqual(len(widths), 2048)
+
 
 if __name__ == "__main__":
     unittest.main()
