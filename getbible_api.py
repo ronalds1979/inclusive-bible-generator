@@ -2,6 +2,7 @@ import json
 import logging
 import threading
 import time
+from http.cookiejar import DefaultCookiePolicy
 import requests
 import re
 import functools
@@ -18,6 +19,8 @@ class GetBibleAPI:
     _session_lock = threading.Lock()
     _session = requests.Session()
     _session.trust_env = False
+    # 🛡️ Sentinel: Disable cookie persistence on the pooled API session to block upstream tracking/session cookies
+    _session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
 
     LOWERCASE_BOOK_MAPPING = {
         lang: {k.lower(): v for k, v in mapping.items()}
@@ -118,15 +121,22 @@ class GetBibleAPI:
         start_time = time.monotonic()
         with GetBibleAPI._session_lock:
             with GetBibleAPI._session.get(
-                url, timeout=10, stream=True, allow_redirects=False
+                url,
+                headers={"Accept": "application/json"},
+                timeout=10,
+                stream=True,
+                allow_redirects=False,
             ) as response:
                 # 🛡️ Sentinel: Reject 3xx redirects explicitly because requests.raise_for_status() allows 3xx
                 if response.status_code != 200:
                     response.raise_for_status()
                     raise ValueError(f"Unexpected HTTP status {response.status_code}")
+                resp_url = getattr(response, "url", None)
+                if isinstance(resp_url, str) and resp_url and not resp_url.startswith(f"{GetBibleAPI.BASE_URL}/"):
+                    raise ValueError("Unexpected response origin")
                 content_length = response.headers.get("Content-Length")
-                if content_length is not None and content_length.isdigit():
-                    if int(content_length) > GetBibleAPI.MAX_RESPONSE_BYTES:
+                if content_length is not None and content_length.strip().isdigit():
+                    if int(content_length.strip()) > GetBibleAPI.MAX_RESPONSE_BYTES:
                         raise ValueError("Response size exceeds maximum allowed limit")
 
                 chunks = []

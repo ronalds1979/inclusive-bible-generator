@@ -541,6 +541,43 @@ class TestSecurity(unittest.TestCase):
         for widths in self.generator._word_width_cache.values():
             self.assertLessEqual(len(widths), 2048)
 
+    def test_getbible_session_blocks_cookies_and_validates_origin_and_content_length(self):
+        class _FakeResponse:
+            def __init__(self, status_code=200, url="https://api.getbible.net/v2/web/43/3.json", headers=None, payload=b"{}"):
+                self.status_code = status_code
+                self.url = url
+                self.headers = headers or {}
+                self._payload = payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def raise_for_status(self):
+                pass
+
+            def iter_content(self, chunk_size=8192):
+                yield self._payload
+
+        self.assertEqual(GetBibleAPI._session.cookies.get_policy().allowed_domains(), ())
+        GetBibleAPI._fetch_chapter.cache_clear()
+        with patch.object(
+            GetBibleAPI._session,
+            "get",
+            return_value=_FakeResponse(url="https://evil.example/payload.json"),
+        ):
+            self.assertIsNone(GetBibleAPI.get_passage("web", "John 3:16", lang="en"))
+
+        GetBibleAPI._fetch_chapter.cache_clear()
+        with patch.object(
+            GetBibleAPI._session,
+            "get",
+            return_value=_FakeResponse(headers={"Content-Length": f" {GetBibleAPI.MAX_RESPONSE_BYTES + 1} "}),
+        ):
+            self.assertIsNone(GetBibleAPI.get_passage("web", "John 3:16", lang="en"))
+
 
 if __name__ == "__main__":
     unittest.main()
