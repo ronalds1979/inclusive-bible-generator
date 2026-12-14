@@ -525,6 +525,7 @@ class App(ctk.CTk):
         self.bind("<Control-Shift-X>", lambda _e: self.clear_verse_inputs())
         self.bind("<Control-Shift-x>", lambda _e: self.clear_verse_inputs())
         self.bind("<F1>", lambda _e: self.show_shortcuts_dialog())
+        self.bind("<FocusIn>", self._scroll_focused_into_view, add=True)
 
         # Output Textbox (Alt-Text & Caption)
         self.output_textbox = ctk.CTkTextbox(self.left_frame, height=150, state="disabled")
@@ -799,6 +800,37 @@ class App(ctk.CTk):
     def _focus_prev_widget(self, event):
         event.widget.tk_focusPrev().focus_set()
         return "break"
+
+    def _scroll_focused_into_view(self, event):
+        """Ensure keyboard-focused controls inside left_frame scroll into the visible viewport."""
+        widget = getattr(event, "widget", None)
+        if widget is None or not hasattr(self, "left_frame"):
+            return
+        cur = getattr(widget, "master", None)
+        inside_left = False
+        while cur is not None and cur is not self:
+            if cur is self.left_frame:
+                inside_left = True
+                break
+            cur = getattr(cur, "master", None)
+        if not inside_left:
+            return
+        canvas = self.left_frame._parent_canvas
+        content_height = self.left_frame.winfo_height()
+        canvas_height = canvas.winfo_height()
+        if content_height <= canvas_height or canvas_height <= 1:
+            return
+        yview_top, yview_bot = canvas.yview()
+        vis_top = yview_top * content_height
+        vis_bot = yview_bot * content_height
+        w_top = widget.winfo_rooty() - self.left_frame.winfo_rooty()
+        w_bot = w_top + widget.winfo_height()
+        pad = 16
+        if w_top - pad < vis_top:
+            canvas.yview_moveto(max(0.0, w_top - pad) / content_height)
+        elif w_bot + pad > vis_bot:
+            target_top = min(content_height - canvas_height, w_bot + pad - canvas_height)
+            canvas.yview_moveto(max(0.0, target_top) / content_height)
 
     def _on_ctrl_return_generate(self, _event):
         self.generate_content()

@@ -78,3 +78,7 @@
 ## 2026-12-12 - CustomTkinter CTkCheckBox Keyboard Tab Reachability & Toggle
 **Learning:** Like `CTkSlider` and `CTkButton`, CustomTkinter's `CTkCheckBox` renders onto an internal `tkinter.Canvas` (`checkbox._canvas`) with `takefocus=''` by default and binds no `<space>`/`<Return>` toggle or focus ring, making the TTS audio toggle unreachable by keyboard Tab.
 **Action:** Configure `checkbox._canvas.configure(takefocus=1)` inside `_bind_checkbox_keyboard` wired through `_bind_hint`, highlight `border_color` on `<FocusIn>`/`<FocusOut>`, and bind `<Return>`/`<KP_Enter>`/`<space>` to `checkbox.toggle()`.
+
+## 2026-12-14 - CTkScrollableFrame Does Not Auto-Scroll Keyboard Focus Into View
+**Learning:** CustomTkinter's `CTkScrollableFrame` never adjusts `_parent_canvas` scroll offset when a descendant widget receives keyboard focus, leaving below-the-fold controls (`output_textbox`, `generate_btn`, `copy_alt_btn`, `open_output_btn`) off-screen during `Tab`/`Shift+Tab` navigation.
+**Action:** Bind `<FocusIn>` on the root window (`add=True`) and scroll `left_frame._parent_canvas.yview_moveto(...)` whenever a focused descendant's bounds extend outside `[yview_top * content_height, yview_bot * content_height]`.
