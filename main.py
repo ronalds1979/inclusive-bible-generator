@@ -37,6 +37,13 @@ class App(ctk.CTk):
         (62, 4, "8"),
     ]
 
+    STATUS_COLORS = {
+        "gray": ("#475569", "#CBD5E1"),
+        "red": ("#B91C1C", "#FCA5A5"),
+        "green": ("#166534", "#4ADE80"),
+        "warning": ("#92400E", "#FBBF24"),
+    }
+
     def __init__(self):
         super().__init__()
 
@@ -110,7 +117,7 @@ class App(ctk.CTk):
         self._bind_hint(self.shortcuts_btn, "shortcuts_btn_tooltip")
 
         # Instructions
-        self.instructions_label = ctk.CTkLabel(self.left_frame, text="", text_color="gray", justify="left", wraplength=460)
+        self.instructions_label = ctk.CTkLabel(self.left_frame, text="", text_color=self.STATUS_COLORS["gray"], justify="left", wraplength=460)
         self.instructions_label.grid(row=1, column=0, columnspan=2, pady=(0, 10), sticky="w")
 
         # Bible API Fetch
@@ -576,7 +583,7 @@ class App(ctk.CTk):
         self.status_bar.grid(row=1, column=0, columnspan=2, padx=20, pady=(0, 12), sticky="ew")
         self.status_bar.grid_columnconfigure(0, weight=1)
 
-        self.status_label = ctk.CTkLabel(self.status_bar, text="", text_color="gray", anchor="w", wraplength=1040)
+        self.status_label = ctk.CTkLabel(self.status_bar, text="", text_color=self.STATUS_COLORS["gray"], anchor="w", wraplength=1040)
         self.status_label.grid(row=0, column=0, padx=12, pady=6, sticky="ew")
         self.status_bar.bind("<Configure>", self._on_status_bar_resize)
 
@@ -594,7 +601,7 @@ class App(ctk.CTk):
         self.preview_label = ctk.CTkLabel(
             self.right_frame,
             text=self.generator.get_locale_string(self.get_lang_key(), "preview_empty_state"),
-            text_color="gray",
+            text_color=self.STATUS_COLORS["gray"],
             cursor="sb_v_double_arrow",
         )
         self.preview_label.grid(row=0, column=0, sticky="nsew")
@@ -1220,7 +1227,8 @@ class App(ctk.CTk):
         self._showing_hover_hint = False
         self._active_hint_text = None
         if hasattr(self, "status_label"):
-            self.status_label.configure(text=text, text_color=text_color)
+            resolved_color = self.STATUS_COLORS.get(text_color, text_color) if isinstance(text_color, str) else text_color
+            self.status_label.configure(text=text, text_color=resolved_color)
 
     def _show_shortcut_hint(self, locale_key, shortcut):
         label = self.generator.get_locale_string(self.get_lang_key(), locale_key)
@@ -1246,14 +1254,14 @@ class App(ctk.CTk):
             )
         self._showing_hover_hint = True
         self._active_hint_text = hint_text
-        self.status_label.configure(text=hint_text, text_color="gray")
+        self.status_label.configure(text=hint_text, text_color=self.STATUS_COLORS["gray"])
 
     def _clear_hover_hint(self):
         if getattr(self, "_showing_hover_hint", False):
             self._showing_hover_hint = False
             current_text = self.status_label.cget("text")
             if current_text == getattr(self, "_active_hint_text", None):
-                saved_text, saved_color = getattr(self, "_saved_status", ("", "gray"))
+                saved_text, saved_color = getattr(self, "_saved_status", ("", self.STATUS_COLORS["gray"]))
                 self.status_label.configure(text=saved_text, text_color=saved_color)
 
     def _start_preview_drag(self, event):
@@ -1474,7 +1482,7 @@ class App(ctk.CTk):
         verse_base_label = self.generator.get_locale_string(lang, "verse_label")
         verse_too_long = len(verse) > 5000
         verse_label_text = f"{verse_base_label} ({len(verse)}/5000)" if verse else verse_base_label
-        verse_label_color = "red" if verse_too_long else ("gray10", "gray90")
+        verse_label_color = self.STATUS_COLORS["red"] if verse_too_long else ("gray10", "gray90")
         if getattr(self, "_last_verse_label_state", None) != (verse_label_text, verse_label_color):
             self._last_verse_label_state = (verse_label_text, verse_label_color)
             self.verse_label.configure(text=verse_label_text, text_color=verse_label_color)
@@ -1686,7 +1694,7 @@ class App(ctk.CTk):
         else:
             self.alt_text = ""
             self.caption = ""
-            self.output_textbox.configure(state="normal", text_color="gray")
+            self.output_textbox.configure(state="normal", text_color=self.STATUS_COLORS["gray"])
             self.output_textbox.delete("1.0", "end")
             self.output_textbox.insert("1.0", self.generator.get_locale_string(lang, "output_empty_state"))
             self.output_textbox.configure(state="disabled")
@@ -1897,7 +1905,7 @@ class App(ctk.CTk):
         saved_msg = self.generator.get_locale_string(
             lang, "save_success_msg", path=safe_image_path
         )
-        status_color = ("#B45309", "#FBBF24") if audio_error else "green"
+        status_color = "warning" if audio_error else "green"
         self._set_status(f"{msg} {saved_msg}{audio_msg}", text_color=status_color)
 
         original_text = self.generator.get_locale_string(lang, "generate_btn")

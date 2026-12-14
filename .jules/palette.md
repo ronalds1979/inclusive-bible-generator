@@ -82,3 +82,7 @@
 ## 2026-12-14 - CTkScrollableFrame Does Not Auto-Scroll Keyboard Focus Into View
 **Learning:** CustomTkinter's `CTkScrollableFrame` never adjusts `_parent_canvas` scroll offset when a descendant widget receives keyboard focus, leaving below-the-fold controls (`output_textbox`, `generate_btn`, `copy_alt_btn`, `open_output_btn`) off-screen during `Tab`/`Shift+Tab` navigation.
 **Action:** Bind `<FocusIn>` on the root window (`add=True`) and scroll `left_frame._parent_canvas.yview_moveto(...)` whenever a focused descendant's bounds extend outside `[yview_top * content_height, yview_bot * content_height]`.
+
+## 2026-12-14 - Theme-Adaptive WCAG AA Semantic Status Colors in CustomTkinter
+**Learning:** Raw single-mode Tk colors (`"gray"`, `"red"`, `"green"`) fail WCAG 2.1 AA contrast (`4.5:1`) on CustomTkinter's Light (`gray92`/`#F9F9FA`) and Dark (`gray17`/`gray14`/`#1D1E1E`) surfaces (for instance, `"green"` drops to `2.76:1` in Dark mode).
+**Action:** Route all semantic and muted text colors through a `STATUS_COLORS` mapping of `(light_hex, dark_hex)` tuples resolved in `_set_status()` and applied to static muted widgets so Light and Dark modes stay ≥ `5.4:1`.
