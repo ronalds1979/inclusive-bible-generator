@@ -937,6 +937,8 @@ class App(ctk.CTk):
 
     def reset_bg_dim(self):
         self.bg_dim_var.set(50)
+        if self.focus_get() in (self.reset_bg_dim_btn, self.reset_bg_dim_btn._canvas):
+            self.bg_dim_slider._canvas.focus_set()
         self._on_bg_dim_changed(50)
 
     def _on_font_size_changed(self, value):
@@ -947,6 +949,8 @@ class App(ctk.CTk):
 
     def reset_font_size(self):
         self.font_size_var.set(60)
+        if self.focus_get() in (self.reset_font_size_btn, self.reset_font_size_btn._canvas):
+            self.font_size_slider._canvas.focus_set()
         self._on_font_size_changed(60)
 
     def clear_verse_inputs(self):
@@ -955,10 +959,13 @@ class App(ctk.CTk):
         self._last_preview_params = None
         self.trigger_preview()
         self.preview_content()
+        self._set_status("", text_color="gray")
         self.reference_input.focus_set()
 
     def reset_y_offset(self):
         self.y_offset_var.set(0)
+        if self.focus_get() in (self.reset_y_btn, self.reset_y_btn._canvas):
+            self.y_offset_slider._canvas.focus_set()
         self._on_y_offset_changed(0)
 
     def toggle_audio_options(self):
@@ -1602,6 +1609,8 @@ class App(ctk.CTk):
             self.font_color_entry.grid()
             self.color_picker_btn.grid()
             self._sync_color_swatch()
+            self.font_color_entry.focus_set()
+            self.font_color_entry.select_range(0, "end")
         else:
             color_map = {
                 self.generator.get_locale_string(lang, "color_white"): "#FFFFFF",
