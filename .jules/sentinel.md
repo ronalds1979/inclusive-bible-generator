@@ -136,3 +136,8 @@
 **Vulnerability:** `Generator._get_darken_lut()` and `Generator.wrap_text()` (`generator.py`) read, mutated, and cleared the class-level `DARKEN_LUTS` dictionary and per-font `word_widths` dictionaries inside `_word_width_cache` without holding a lock while preview and export threads ran concurrently.
 **Learning:** Locking only around top-level `_wrap_cache` lookups while mutating nested `word_widths` or shared class-level `DARKEN_LUTS` outside locks leaves concurrent threads exposed to data races and eviction/bound corruption.
 **Prevention:** Guard `DARKEN_LUTS` with `cls._lut_lock`, snapshot `word_widths` under `self._cache_lock`, and merge new per-font word widths back under `self._cache_lock`.
+
+## 2026-12-15 - Win32 Trailing Space/Dot Canonicalization and Startup Output Reparse Guard
+**Vulnerability:** `Generator._has_unsafe_path_syntax()` (`generator.py`) only checked `"\x00"` for control characters and allowed segments ending in trailing spaces or dots (e.g. `"verse.png "` or `"dir.\\verse.png"`), while `Generator.__init__()` ran `os.makedirs(self.output_dir, exist_ok=True)` without checking `_has_reparse_in_lineage()`.
+**Learning:** Win32 path APIs silently strip trailing spaces and dots from path segments, creating canonicalization mismatches against `os.lstat()`/cache keys and extension checks, and `os.makedirs()` follows pre-planted junctions if not guarded by reparse lineage checks.
+**Prevention:** Reject ASCII control characters (`< 32` or `127`) and trailing-space/dot path segments (`seg != seg.rstrip(" .")`) in `_has_unsafe_path_syntax()`, and check `_has_reparse_in_lineage(self.output_dir)` before `os.makedirs()` in `Generator.__init__()`.

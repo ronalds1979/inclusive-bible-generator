@@ -578,6 +578,23 @@ class TestSecurity(unittest.TestCase):
         ):
             self.assertIsNone(GetBibleAPI.get_passage("web", "John 3:16", lang="en"))
 
+    def test_unsafe_path_syntax_blocks_control_chars_trailing_space_dot_and_reparse_output_dir(self):
+        for payload in [
+            "verse.png ",
+            "verse.png.",
+            r"C:\temp\dir \verse.png",
+            r"C:\temp\dir.\verse.png",
+            "verse\n.png",
+            "verse\x1b.png",
+            "verse\x7f.png",
+        ]:
+            self.assertTrue(Generator._has_unsafe_path_syntax(payload), f"Expected rejection for {payload!r}")
+
+        with patch.object(Generator, "_has_reparse_in_lineage", return_value=True), patch(
+            "generator.os.makedirs", side_effect=AssertionError("os.makedirs should not run on reparse output_dir")
+        ):
+            Generator()
+
 
 if __name__ == "__main__":
     unittest.main()

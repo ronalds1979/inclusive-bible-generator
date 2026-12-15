@@ -97,14 +97,14 @@ class Generator:
 
     @staticmethod
     def _has_unsafe_path_syntax(path):
-        """Reject null bytes, Win32/NT device namespaces, NTFS ADS colons, and reserved device names."""
-        if not path or not isinstance(path, str) or "\x00" in path:
+        """Reject control chars, Win32/NT device namespaces, NTFS ADS colons, trailing space/dot canonicalization, and reserved device names."""
+        if not path or not isinstance(path, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
             return True
         # 🛡️ Sentinel: Normalize slashes so UNC paths (\\host\share) and Win32/NT device prefixes (\\.\, \\?\, \??\) are blocked before filesystem calls
         normalized = path.replace("/", "\\")
         if normalized.startswith(("\\\\", "\\??\\")):
             return True
-        # 🛡️ Sentinel: Check every path segment (not just basename) so intermediate Windows device names (e.g. CON\file.png) and directory NTFS ADS colons (dir:ads\file.png) are blocked
+        # 🛡️ Sentinel: Check every path segment (not just basename) so intermediate Windows device names (e.g. CON\file.png), directory NTFS ADS colons (dir:ads\file.png), and trailing space/dot canonicalization bypasses are blocked
         drive, tail = os.path.splitdrive(normalized)
         if drive and (len(drive) != 2 or not drive[0].isalpha() or drive[1] != ":"):
             return True
@@ -112,7 +112,7 @@ class Generator:
         if not segments:
             return True
         for seg in segments:
-            if ":" in seg:
+            if ":" in seg or seg != seg.rstrip(" ."):
                 return True
             stem = seg.split(".")[0].rstrip(" .").upper()
             if not stem or stem in _WINDOWS_DEVICE_NAMES:
@@ -237,7 +237,8 @@ class Generator:
         self.fonts_dir = os.path.join(self.base_dir, "assets", "fonts")
         self.backgrounds_dir = os.path.join(self.base_dir, "assets", "backgrounds")
         self.output_dir = os.path.join(self.base_dir, "output")
-        os.makedirs(self.output_dir, exist_ok=True)
+        if not self._has_reparse_in_lineage(self.output_dir):
+            os.makedirs(self.output_dir, exist_ok=True)
         self._cache_lock = threading.Lock()
         self._bg_cache = OrderedDict()
         self._dimmed_bg_cache = OrderedDict()
