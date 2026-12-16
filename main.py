@@ -505,6 +505,10 @@ class App(ctk.CTk):
         for dd in (self.lang_dropdown, self.bible_version_dropdown, self.book_dropdown, self.bg_dropdown,
                    self.font_dropdown, self.font_color_dropdown, self.aspect_ratio_dropdown, self.gender_dropdown):
             self._bind_option_menu_keyboard(dd)
+        for entry in (self.chapter_entry, self.verse_num_entry, self.reference_input):
+            self._bind_text_focus_ring(entry)
+        self._bind_text_focus_ring(self.verse_input, is_error=lambda: getattr(self, "_last_verse_limit_error", False))
+        self._bind_text_focus_ring(self.font_color_entry, is_error=lambda: not self._is_valid_hex_color())
         self.toggle_audio_options()
 
         # Bind text inputs to preview
@@ -540,6 +544,7 @@ class App(ctk.CTk):
         self.output_textbox.bind("<Tab>", self._focus_next_widget)
         self.output_textbox.bind("<Shift-Tab>", self._focus_prev_widget)
         self.output_textbox.bind("<ISO_Left_Tab>", self._focus_prev_widget)
+        self._bind_text_focus_ring(self.output_textbox)
 
         # Generate Button
         self.generate_btn = ctk.CTkButton(self.left_frame, text="Gerar Conteúdo", command=self.generate_content)
@@ -799,6 +804,23 @@ class App(ctk.CTk):
         slider.bind("<Shift-Right>", lambda _e: set_value(int(var.get()) + step * 2))
         slider.bind("<Home>", lambda _e: set_value(min_val))
         slider.bind("<End>", lambda _e: set_value(max_val))
+
+    def _bind_text_focus_ring(self, widget, is_error=None):
+        """Show a clear focus ring on CTkEntry/CTkTextbox without overriding error borders."""
+        default_bw = widget.cget("border_width")
+        default_bc = widget.cget("border_color")
+        focus_bc = ("#1F6AA5", "#60A5FA")
+
+        def on_focus_in(_e):
+            if not (is_error and is_error()):
+                widget.configure(border_width=max(2, default_bw), border_color=focus_bc)
+
+        def on_focus_out(_e):
+            if not (is_error and is_error()):
+                widget.configure(border_width=default_bw, border_color=default_bc)
+
+        widget.bind("<FocusIn>", on_focus_in, add=True)
+        widget.bind("<FocusOut>", on_focus_out, add=True)
 
     def _focus_next_widget(self, event):
         event.widget.tk_focusNext().focus_set()
@@ -1505,9 +1527,13 @@ class App(ctk.CTk):
                         text_color="red",
                     )
             else:
+                try:
+                    verse_focused = self.focus_get() is self.verse_input._textbox
+                except Exception:
+                    verse_focused = False
                 self.verse_input.configure(
-                    border_width=0,
-                    border_color=ctk.ThemeManager.theme["CTkTextbox"]["border_color"],
+                    border_width=2 if verse_focused else 0,
+                    border_color=("#1F6AA5", "#60A5FA") if verse_focused else ctk.ThemeManager.theme["CTkTextbox"]["border_color"],
                 )
                 if hasattr(self, "status_label") and getattr(self, "_showing_verse_limit_error", False):
                     self._showing_verse_limit_error = False
@@ -1565,7 +1591,13 @@ class App(ctk.CTk):
     def _sync_color_swatch(self):
         color = self.font_color_var.get().strip()
         if self.HEX_COLOR_RE.match(color):
-            self.font_color_entry.configure(border_color=("gray60", "gray40"))
+            try:
+                color_focused = self.focus_get() is self.font_color_entry._entry
+            except Exception:
+                color_focused = False
+            self.font_color_entry.configure(
+                border_color=("#1F6AA5", "#60A5FA") if color_focused else ("gray60", "gray40")
+            )
             self.color_picker_btn.configure(
                 fg_color=color,
                 hover_color=color,
