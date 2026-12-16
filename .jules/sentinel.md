@@ -141,3 +141,8 @@
 **Vulnerability:** `Generator._has_unsafe_path_syntax()` (`generator.py`) only checked `"\x00"` for control characters and allowed segments ending in trailing spaces or dots (e.g. `"verse.png "` or `"dir.\\verse.png"`), while `Generator.__init__()` ran `os.makedirs(self.output_dir, exist_ok=True)` without checking `_has_reparse_in_lineage()`.
 **Learning:** Win32 path APIs silently strip trailing spaces and dots from path segments, creating canonicalization mismatches against `os.lstat()`/cache keys and extension checks, and `os.makedirs()` follows pre-planted junctions if not guarded by reparse lineage checks.
 **Prevention:** Reject ASCII control characters (`< 32` or `127`) and trailing-space/dot path segments (`seg != seg.rstrip(" .")`) in `_has_unsafe_path_syntax()`, and check `_has_reparse_in_lineage(self.output_dir)` before `os.makedirs()` in `Generator.__init__()`.
+
+## 2026-12-16 - Drive-Relative Path Canonicalization & _font_cache Reparse Bypass
+**Vulnerability:** `Generator._has_unsafe_path_syntax()` (`generator.py`) accepted Windows drive-relative paths (`C:verse.png`), and `Generator.generate_image()` consulted `self._font_cache` before checking `_has_unsafe_path_syntax()` and `_has_reparse_in_lineage()`.
+**Learning:** Checking only drive-letter syntax (`len(drive) == 2`) allows `C:file.png` to resolve via mutable per-drive CWD env vars, and caching `ImageFont` objects in `self._font_cache` outside `_load_font_pair()` bypasses reparse-lineage checks on subsequent renders.
+**Prevention:** Require `tail.startswith("\\")` whenever a Windows drive prefix is present in `_has_unsafe_path_syntax()`, and validate `_has_unsafe_path_syntax()` + `_has_reparse_in_lineage()` before reading or populating `self._font_cache` in `generate_image()`.

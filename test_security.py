@@ -595,6 +595,24 @@ class TestSecurity(unittest.TestCase):
         ):
             Generator()
 
+    def test_drive_relative_paths_and_cached_font_reparse_blocked(self):
+        for payload in ["C:verse.png", "C:", "d:out\\card.png"]:
+            self.assertTrue(Generator._has_unsafe_path_syntax(payload), f"Expected rejection for {payload!r}")
+            self.assertFalse(Generator._is_safe_regular_file(payload))
+            with self.assertRaises(ValueError):
+                Generator._validate_safe_output_path(payload)
+
+        # Warm _font_cache, then simulate reparse swap on fonts_dir/font_path
+        self.generator.generate_image("English", "God is love", "1 John 4:8", font_type="Roboto-Bold.ttf", max_dimension=64)
+        bold_font = os.path.join(self.generator.fonts_dir, "Roboto-Bold.ttf")
+        with patch.object(Generator, "_has_reparse_in_lineage", side_effect=lambda p: p == bold_font), patch.object(
+            Generator, "_load_font_pair", wraps=Generator._load_font_pair
+        ) as mock_load:
+            img = self.generator.generate_image("English", "God is love", "1 John 4:8", font_type="Roboto-Bold.ttf", max_dimension=64)
+            self.assertEqual(img.size, (64, 64))
+            self.assertEqual(mock_load.call_count, 1)
+            self.assertEqual(os.path.basename(mock_load.call_args[0][0]), "Roboto-Regular.ttf")
+
 
 if __name__ == "__main__":
     unittest.main()

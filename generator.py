@@ -106,7 +106,8 @@ class Generator:
             return True
         # 🛡️ Sentinel: Check every path segment (not just basename) so intermediate Windows device names (e.g. CON\file.png), directory NTFS ADS colons (dir:ads\file.png), and trailing space/dot canonicalization bypasses are blocked
         drive, tail = os.path.splitdrive(normalized)
-        if drive and (len(drive) != 2 or not drive[0].isalpha() or drive[1] != ":"):
+        # 🛡️ Sentinel: Reject malformed drives and drive-relative paths (e.g. C:verse.png) that resolve via per-drive CWD
+        if drive and (len(drive) != 2 or not drive[0].isalpha() or drive[1] != ":" or not tail.startswith("\\")):
             return True
         segments = [seg for seg in tail.rstrip("\\").split("\\") if seg]
         if not segments:
@@ -759,14 +760,20 @@ class Generator:
         parsed_y_offset = max(-1000, min(1000, parsed_y_offset))
 
         font_cache_key = (font_path, safe_font_size)
-        with self._cache_lock:
-            cached_fonts = self._font_cache.get(font_cache_key)
-            if cached_fonts is not None:
-                self._font_cache.move_to_end(font_cache_key)
+        # 🛡️ Sentinel: Validate font path syntax and reparse lineage before consulting _font_cache
+        font_path_safe = not (self._has_unsafe_path_syntax(font_path) or self._has_reparse_in_lineage(font_path))
+        cached_fonts = None
+        if font_path_safe:
+            with self._cache_lock:
+                cached_fonts = self._font_cache.get(font_cache_key)
+                if cached_fonts is not None:
+                    self._font_cache.move_to_end(font_cache_key)
         if cached_fonts is not None:
             font_large, font_small = cached_fonts
         else:
             try:
+                if not font_path_safe:
+                    raise ValueError("Unsafe or reparse font path")
                 font_large, font_small = self._load_font_pair(font_path, safe_font_size)
             except (IOError, OSError, ValueError):
                 # Fallback
@@ -776,12 +783,13 @@ class Generator:
                 except (IOError, OSError, ValueError):
                     font_large = ImageFont.load_default()
                     font_small = ImageFont.load_default()
-            # 🛡️ Sentinel: Bound the font cache size with LRU eviction to prevent cache thrashing on slider drags
-            with self._cache_lock:
-                self._font_cache[font_cache_key] = (font_large, font_small)
-                self._font_cache.move_to_end(font_cache_key)
-                if len(self._font_cache) > 64:
-                    self._font_cache.popitem(last=False)
+            # 🛡️ Sentinel: Bound the font cache size with LRU eviction and never cache unsafe/reparse font hits
+            if font_path_safe:
+                with self._cache_lock:
+                    self._font_cache[font_cache_key] = (font_large, font_small)
+                    self._font_cache.move_to_end(font_cache_key)
+                    if len(self._font_cache) > 64:
+                        self._font_cache.popitem(last=False)
 
         # Simple text wrapping
         max_width = int(target_width * 0.85) # dynamic max width
