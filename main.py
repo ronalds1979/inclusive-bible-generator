@@ -1492,16 +1492,19 @@ class App(ctk.CTk):
         if getattr(self, "_last_reset_bg_dim_state", None) != reset_bg_dim_state:
             self._last_reset_bg_dim_state = reset_bg_dim_state
             self.reset_bg_dim_btn.configure(state=reset_bg_dim_state)
+            self.reset_bg_dim_btn._canvas.configure(takefocus=1 if reset_bg_dim_state == "normal" else 0)
 
         reset_font_state = "normal" if font_size != 60 else "disabled"
         if getattr(self, "_last_reset_font_state", None) != reset_font_state:
             self._last_reset_font_state = reset_font_state
             self.reset_font_size_btn.configure(state=reset_font_state)
+            self.reset_font_size_btn._canvas.configure(takefocus=1 if reset_font_state == "normal" else 0)
 
         reset_y_state = "normal" if y_offset != 0 else "disabled"
         if getattr(self, "_last_reset_y_state", None) != reset_y_state:
             self._last_reset_y_state = reset_y_state
             self.reset_y_btn.configure(state=reset_y_state)
+            self.reset_y_btn._canvas.configure(takefocus=1 if reset_y_state == "normal" else 0)
 
         self._update_contrast_warning()
 
@@ -1543,6 +1546,7 @@ class App(ctk.CTk):
         if getattr(self, "_last_clear_state", None) != clear_state:
             self._last_clear_state = clear_state
             self.clear_inputs_btn.configure(state=clear_state)
+            self.clear_inputs_btn._canvas.configure(takefocus=1 if clear_state == "normal" else 0)
 
         fetch_state = (
             "normal"
