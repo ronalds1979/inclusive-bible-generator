@@ -717,7 +717,7 @@ class App(ctk.CTk):
     def _bind_option_menu_keyboard(self, option_menu, show_hint=True):
         """Enable Tab reachability, focus ring, and keyboard menu activation on CTkOptionMenu."""
         canvas = option_menu._canvas
-        canvas.configure(takefocus=1)
+        canvas.configure(takefocus=1 if option_menu.cget("state") == "normal" else 0)
 
         def draw_ring(_e=None):
             canvas.delete("focus_ring")
@@ -746,6 +746,13 @@ class App(ctk.CTk):
         canvas.bind("<Configure>", lambda _e: canvas.find_withtag("focus_ring") and draw_ring(), add=True)
         for seq in ("<Return>", "<KP_Enter>", "<space>", "<Down>", "<Up>", "<Alt-Down>"):
             canvas.bind(seq, open_menu, add=True)
+
+    def _set_canvas_control_state(self, widget, state):
+        widget.configure(state=state)
+        if hasattr(widget, "_canvas"):
+            widget._canvas.configure(takefocus=1 if state == "normal" else 0)
+            if state != "normal":
+                widget._canvas.delete("focus_ring")
 
     def _bind_hint(self, widget, hint_key, shortcut=None, disabled_hint_key=None, disabled_guard=None):
         """Show status-bar hint on both pointer hover and keyboard focus."""
@@ -992,12 +999,10 @@ class App(ctk.CTk):
 
     def toggle_audio_options(self):
         if self.audio_generate_var.get():
-            self.gender_dropdown.configure(state="normal")
-            self.gender_dropdown._canvas.configure(takefocus=1)
+            self._set_canvas_control_state(self.gender_dropdown, "normal")
             self.gender_label.configure(text_color=("gray10", "gray90"))
         else:
-            self.gender_dropdown.configure(state="disabled")
-            self.gender_dropdown._canvas.configure(takefocus=0)
+            self._set_canvas_control_state(self.gender_dropdown, "disabled")
             self.gender_label.configure(text_color=("gray55", "gray50"))
 
     def get_lang_key(self):
@@ -1162,7 +1167,8 @@ class App(ctk.CTk):
 
     def _update_version_dropdown(self, version_names):
         self.api_loading = False
-        self.bible_version_dropdown.configure(values=version_names, state="normal")
+        self.bible_version_dropdown.configure(values=version_names)
+        self._set_canvas_control_state(self.bible_version_dropdown, "normal")
         self.bible_version_var.set(version_names[0])
         self._set_status("")
         self.trigger_preview()
@@ -1174,6 +1180,7 @@ class App(ctk.CTk):
     def _update_version_dropdown_error(self):
         self.api_loading = False
         self.bible_version_dropdown.configure(values=["-"])
+        self._set_canvas_control_state(self.bible_version_dropdown, "disabled")
         self.bible_version_var.set("-")
         lang = self.get_lang_key()
         self._set_status(self.generator.get_locale_string(lang, "error_loading_versions_msg"), text_color="red")
@@ -1200,8 +1207,8 @@ class App(ctk.CTk):
         self._last_fetch_state = "disabled"
         original_text = self.generator.get_locale_string(lang, "fetch_verse_btn")
         self.fetch_btn.configure(state="disabled", text="⏳ " + original_text)
-        self.votd_btn.configure(state="disabled")
-        self.book_dropdown.configure(state="disabled")
+        self._set_canvas_control_state(self.votd_btn, "disabled")
+        self._set_canvas_control_state(self.book_dropdown, "disabled")
 
         def _fetch():
             fetching_msg = self.generator.get_locale_string(lang, "fetching_verse_msg")
@@ -1234,8 +1241,8 @@ class App(ctk.CTk):
         self._fetching_verse = False
         self._last_fetch_state = "normal"
         self.fetch_btn.configure(state="normal")
-        self.votd_btn.configure(state="normal")
-        self.book_dropdown.configure(state="normal")
+        self._set_canvas_control_state(self.votd_btn, "normal")
+        self._set_canvas_control_state(self.book_dropdown, "normal")
         lang = self.get_lang_key()
         original_text = self.generator.get_locale_string(lang, "fetch_verse_btn")
         if content:
