@@ -759,11 +759,17 @@ class Generator:
             parsed_y_offset = 0
         parsed_y_offset = max(-1000, min(1000, parsed_y_offset))
 
-        font_cache_key = (font_path, safe_font_size)
-        # 🛡️ Sentinel: Validate font path syntax and reparse lineage before consulting _font_cache
-        font_path_safe = not (self._has_unsafe_path_syntax(font_path) or self._has_reparse_in_lineage(font_path))
+        # 🛡️ Sentinel: Validate font path syntax, reparse lineage, and regular-file lstat identity before consulting _font_cache
+        font_cache_key = None
+        if not (self._has_unsafe_path_syntax(font_path) or self._has_reparse_in_lineage(font_path)):
+            try:
+                font_lst = os.lstat(font_path)
+                if self._is_safe_lstat_regular(font_lst, max_bytes=20 * 1024 * 1024):
+                    font_cache_key = (font_path, font_lst.st_mtime_ns, font_lst.st_size, safe_font_size)
+            except OSError:
+                font_cache_key = None
         cached_fonts = None
-        if font_path_safe:
+        if font_cache_key is not None:
             with self._cache_lock:
                 cached_fonts = self._font_cache.get(font_cache_key)
                 if cached_fonts is not None:
@@ -771,10 +777,12 @@ class Generator:
         if cached_fonts is not None:
             font_large, font_small = cached_fonts
         else:
+            font_loaded = False
             try:
-                if not font_path_safe:
-                    raise ValueError("Unsafe or reparse font path")
+                if font_cache_key is None:
+                    raise ValueError("Unsafe or invalid font path")
                 font_large, font_small = self._load_font_pair(font_path, safe_font_size)
+                font_loaded = True
             except (IOError, OSError, ValueError):
                 # Fallback
                 default_font_path = os.path.join(self.fonts_dir, "Roboto-Regular.ttf")
@@ -783,8 +791,8 @@ class Generator:
                 except (IOError, OSError, ValueError):
                     font_large = ImageFont.load_default()
                     font_small = ImageFont.load_default()
-            # 🛡️ Sentinel: Bound the font cache size with LRU eviction and never cache unsafe/reparse font hits
-            if font_path_safe:
+            # 🛡️ Sentinel: Bound the font cache size with LRU eviction and never cache failed or fallback font hits
+            if font_loaded and font_cache_key is not None:
                 with self._cache_lock:
                     self._font_cache[font_cache_key] = (font_large, font_small)
                     self._font_cache.move_to_end(font_cache_key)

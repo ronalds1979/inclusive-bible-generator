@@ -613,6 +613,30 @@ class TestSecurity(unittest.TestCase):
             self.assertEqual(mock_load.call_count, 1)
             self.assertEqual(os.path.basename(mock_load.call_args[0][0]), "Roboto-Regular.ttf")
 
+    def test_font_cache_keys_lstat_identity_and_never_caches_fallbacks(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gen = Generator()
+            gen.fonts_dir = tmpdir
+            custom_font = os.path.join(tmpdir, "Custom.ttf")
+            with open(custom_font, "wb") as f:
+                f.write(b"NOT_A_VALID_SFNT_FONT")
+
+            gen.generate_image("English", "God is love", "1 John 4:8", font_type="Custom.ttf", max_dimension=64)
+            self.assertEqual(len(gen._font_cache), 0)
+
+            real_font = os.path.join(self.generator.fonts_dir, "Roboto-Regular.ttf")
+            with open(real_font, "rb") as src, open(custom_font, "wb") as dst:
+                dst.write(src.read())
+            gen.generate_image("English", "God is love", "1 John 4:8", font_type="Custom.ttf", max_dimension=64)
+            self.assertEqual(len(gen._font_cache), 1)
+
+            # Replacing font file with invalid content (different mtime/size) must bypass old cache entry
+            with open(custom_font, "wb") as f:
+                f.write(b"CORRUPTED_FONT")
+            with patch.object(gen, "_load_font_pair", wraps=gen._load_font_pair) as mock_load:
+                gen.generate_image("English", "God is love", "1 John 4:8", font_type="Custom.ttf", max_dimension=64)
+                self.assertGreaterEqual(mock_load.call_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
