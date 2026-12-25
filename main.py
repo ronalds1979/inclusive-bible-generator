@@ -134,6 +134,7 @@ class App(ctk.CTk):
             values=["-"],
             variable=self.bible_version_var,
             state="disabled",
+            dynamic_resizing=False,
             command=self._on_bible_version_changed,
         )
         self.bible_version_dropdown.grid(row=1, column=0, padx=(0, 5), sticky="ew")
@@ -164,6 +165,7 @@ class App(ctk.CTk):
             self.quick_ref_frame,
             values=canonical_books,
             variable=self.book_var,
+            dynamic_resizing=False,
             command=lambda _choice: self.apply_quick_reference(fetch=True),
         )
         self.book_dropdown.grid(row=1, column=0, padx=(0, 5), sticky="ew")
@@ -259,6 +261,7 @@ class App(ctk.CTk):
             self.bg_frame,
             values=bg_files,
             variable=self.bg_var,
+            dynamic_resizing=False,
             command=self.clear_custom_image
         )
         self.bg_dropdown.grid(row=0, column=0, padx=(0, 5), sticky="ew")
@@ -368,7 +371,7 @@ class App(ctk.CTk):
         if not font_files:
             font_files = ["Roboto-Regular.ttf"]
         self.font_dropdown = ctk.CTkOptionMenu(
-            self.font_config_frame, values=font_files, variable=self.font_var, command=self.trigger_preview
+            self.font_config_frame, values=font_files, variable=self.font_var, dynamic_resizing=False, command=self.trigger_preview
         )
         self.font_dropdown.grid(row=1, column=0, padx=(0, 5), sticky="ew")
 
@@ -1693,7 +1696,8 @@ class App(ctk.CTk):
             self.custom_image_path = file_path
             # 🛡️ Sentinel: Strip control and Unicode Bidi override characters before displaying filenames in UI labels
             safe_name = self.generator.sanitize_text(os.path.basename(file_path), max_len=120) or "custom"
-            self.bg_var.set(f"Custom: {safe_name}")
+            display_name = safe_name if len(safe_name) <= 22 else f"{safe_name[:19]}..."
+            self.bg_var.set(f"Custom: {display_name}")
             self.clear_custom_img_btn.grid()
             self.trigger_preview()
 

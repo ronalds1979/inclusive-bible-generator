@@ -90,3 +90,7 @@
 ## 2026-12-16 - CustomTkinter CTkEntry & CTkTextbox Focus Rings Across Validation Resets
 **Learning:** `CTkEntry` and `CTkTextbox` render no built-in focus highlight, leaving read-only `output_textbox` (`state="disabled"`, `border_width=0`) completely invisible on Tab focus, and clearing validation red borders directly overwrites active focus rings while the field remains focused.
 **Action:** Bind `<FocusIn>`/`<FocusOut>` focus rings through `_bind_text_focus_ring()` with an `is_error` guard, and check `self.focus_get()` before restoring resting border styles when validation errors clear.
+
+## 2026-12-25 - Preventing CTkOptionMenu Dynamic Resizing Overflow in Weighted Grids
+**Learning:** CustomTkinter's `CTkOptionMenu` defaults to `dynamic_resizing=True`, so displaying a long custom background filename (`Custom: <filename>`) or long Bible version name widens the dropdown horizontally past its `sticky="ew"` grid cell and clips adjacent controls (such as `clear_custom_img_btn`) off-screen.
+**Action:** Set `dynamic_resizing=False` on `sticky="ew"` `CTkOptionMenu` controls and truncate long custom image labels with an ellipsis so grid proportions and adjacent action buttons stay intact.
