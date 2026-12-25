@@ -637,6 +637,30 @@ class TestSecurity(unittest.TestCase):
                 gen.generate_image("English", "God is love", "1 John 4:8", font_type="Custom.ttf", max_dimension=64)
                 self.assertGreaterEqual(mock_load.call_count, 1)
 
+    def test_generate_audio_pins_abs_output_and_blocks_drive_relative(self):
+        with self.assertRaises(ValueError):
+            self.generator.generate_audio("English", "God is love", "1 John 4:8", custom_output_path="C:verse.mp3")
+
+        with tempfile.TemporaryDirectory() as tmpdir1, tempfile.TemporaryDirectory() as tmpdir2:
+            orig_cwd = os.getcwd()
+            os.chdir(tmpdir1)
+            try:
+                class _CwdMutatingCommunicate:
+                    def __init__(self, *_args, **_kwargs):
+                        pass
+
+                    async def stream(self):
+                        os.chdir(tmpdir2)
+                        yield {"type": "audio", "data": b"ID3mock"}
+
+                with patch("generator.edge_tts.Communicate", _CwdMutatingCommunicate):
+                    out = self.generator.generate_audio("English", "God is love", "1 John 4:8", custom_output_path="verse.mp3")
+                self.assertEqual(out, "verse.mp3")
+                self.assertTrue(os.path.isfile(os.path.join(tmpdir1, "verse.mp3")))
+                self.assertFalse(os.path.exists(os.path.join(tmpdir2, "verse.mp3")))
+            finally:
+                os.chdir(orig_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()

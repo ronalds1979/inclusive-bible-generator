@@ -339,8 +339,11 @@ class Generator:
             filename = f"{safe_ref}_{lang_code}.mp3"
             output_path = os.path.join(self.output_dir, filename)
 
+        # 🛡️ Sentinel: Validate raw output_path before abspath (blocks drive-relative/UNC syntax), then pin abs_output for atomic replace
         self._validate_safe_output_path(output_path)
-        target_dir = os.path.dirname(os.path.abspath(output_path))
+        abs_output = os.path.abspath(output_path)
+        self._validate_safe_output_path(abs_output)
+        target_dir = os.path.dirname(abs_output)
         os.makedirs(target_dir, exist_ok=True)
 
         async def _stream_to_file(communicate, audio_file):
@@ -370,8 +373,8 @@ class Generator:
                 with os.fdopen(temp_fd, "wb") as audio_file:
                     temp_fd = None
                     await asyncio.wait_for(_stream_to_file(communicate, audio_file), timeout=60)
-                self._validate_safe_output_path(output_path)
-                os.replace(temp_path, output_path)
+                self._validate_safe_output_path(abs_output)
+                os.replace(temp_path, abs_output)
             except asyncio.TimeoutError as e:
                 logger.error("TTS generation timed out.")
                 raise Exception("TTS generation timed out.") from e
@@ -381,7 +384,7 @@ class Generator:
                         os.close(temp_fd)
                     except OSError:
                         pass
-                if os.path.exists(temp_path):
+                if os.path.lexists(temp_path) and not self._is_reparse_point(temp_path):
                     try:
                         os.remove(temp_path)
                     except OSError:
@@ -851,7 +854,7 @@ class Generator:
                     os.close(temp_fd)
                 except OSError:
                     pass
-            if os.path.exists(temp_path):
+            if os.path.lexists(temp_path) and not self._is_reparse_point(temp_path):
                 try:
                     os.remove(temp_path)
                 except OSError:
